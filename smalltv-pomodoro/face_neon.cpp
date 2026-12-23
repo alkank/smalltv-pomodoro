@@ -6,8 +6,8 @@
 // ---------- tema 4: NEON ----------
 // Tubos de neon: halo largo e escuro + tubo na cor + núcleo claro. Horas rosa, minutos ciano.
 static const uint16_t NEON_A = uiRgb(255, 64, 190), NEON_B = uiRgb(40, 220, 255);
-static const int NEON_X[4] = {6, 60, 134, 188}, NEON_Y = 46;
-static const float NEON_S = 8.0f;  // dígito 48 x 80
+static const int NEON_X[4] = {9, 60, 135, 186}, NEON_Y = 48;
+static const float NEON_S = 7.6f;  // dígito 46 x 76: com o halo, sobram 2 px até cada borda da tela
 
 static void neonDigit(int x, int d, uint16_t c) {
   // halo largo e discreto, tubo grosso (legível de longe) e núcleo quase branco

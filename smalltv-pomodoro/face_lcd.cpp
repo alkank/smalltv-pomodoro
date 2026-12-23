@@ -95,8 +95,8 @@ void themeLcd(const UiState &s, bool full) {
     v[0] = h / 10; v[1] = h % 10; v[2] = s.now.tm_min / 10; v[3] = s.now.tm_min % 10;
     if (v[0] == 0) v[0] = -1;  // sem zero à esquerda, como nos relógios de pulso
   }
-  // dígitos DSEG7 de 78 px (48 de largura), centrados nos dois-pontos em x=120
-  const int X[4] = {10, 65, 127, 182}, Y = 62, H = 78;
+  // dígitos DSEG7 de 74 px (46 de largura), centrados nos dois-pontos em x=120, com 6 px até a borda do visor
+  const int X[4] = {14, 67, 127, 180}, Y = 64, H = 74;
   for (int i = 0; i < 4; i++)
     if (full || lastDig[i] != v[i]) {
       dsegDigit(X[i], Y, H, v[i], LCD_ON, LCD_GHOST);
@@ -104,8 +104,8 @@ void themeLcd(const UiState &s, bool full) {
     }
   bool colon = !s.timeOk || s.now.tm_sec % 2 == 0;
   if (full || colon != lastColon) {
-    G->fillCircle(120, Y + 24, 4, colon ? LCD_ON : LCD_GHOST);
-    G->fillCircle(120, Y + 54, 4, colon ? LCD_ON : LCD_GHOST);
+    G->fillCircle(120, Y + 22, 4, colon ? LCD_ON : LCD_GHOST);
+    G->fillCircle(120, Y + 52, 4, colon ? LCD_ON : LCD_GHOST);
     lastColon = colon;
   }
   // segundos pequenos

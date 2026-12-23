@@ -82,7 +82,7 @@ void themeMatrix(const UiState &s, bool full) {
   memcpy_P(&clock, &TL_CLOCK, sizeof clock);
   statusBar(s, s.ip ? s.ip : "", BG);
   if (!s.timeOk) {
-    drawTime4(clock, -1, -1, -1, -1, true, s.accent, BG);
+    drawTime4(clock, 10, 10, 10, 10, true, MUTED, BG);  // "--:--" até a hora chegar
   } else {
     int h = displayHour(s);
     drawTime4(clock, h / 10, h % 10, s.now.tm_min / 10, s.now.tm_min % 10, s.now.tm_sec % 2 == 0, s.accent, BG);

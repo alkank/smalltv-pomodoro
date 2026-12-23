@@ -145,7 +145,11 @@ se algo pisca ou anda rápido demais.
 | `{HUM}` umidade | `{WX}` descrição do clima | `{CITY}` cidade | `{IP}` |
 | `{FOCOS}` focos de hoje | `{META}` meta diária | `{STREAK}` dias seguidos na meta | `{BEST}` recorde de dias seguidos |
 | `{UNIT}` `C` ou `F` (1.19.0+) | `{RAIN}` `chuva 15 min` / `chuva logo`, vazio sem chuva na próxima hora (1.19.0+) | | |
-| `{WK}` ou `{time.week}` semana ISO (1–53) (1.27.0+) | `{time.moon}` fase da Lua (0–7) (1.27.0+) | `{time.illum}` iluminação da Lua (0–100) (1.27.0+) | `{PRESS}` ou `{wx.press}` pressão à superfície (hPa) (1.27.0+) |
+| `{WK}` semana ISO (1–53) (1.28.0+) | `{time.moon}` fase da Lua (0–7) (1.28.0+) | `{time.illum}` iluminação da Lua (0–100) (1.28.0+) | `{PRESS}` pressão ao nível do mar (hPa) (1.28.0+) |
+| `{F1_WD}` dia da semana de amanhã (1.28.0+) | `{F1_TMAX}` máxima (1.28.0+) | `{F1_TMIN}` mínima (1.28.0+) | `{F1_RAIN}` chance de chuva em % (1.28.0+) |
+
+Previsão: `F1` é amanhã, e `F2`, `F3` e `F4` são os dias seguintes (`{F2_TMAX}`...). As temperaturas respeitam °C ou °F, e um valor sem dado
+mostra `--`. Nas versões anteriores à 1.28.0 essas variáveis ficam vazias, sem erro.
 
 `{TEMP}`, `{TMIN}` e `{TMAX}` já vêm na unidade escolhida no painel (°C ou °F).
 
@@ -176,10 +180,15 @@ somem nelas. Como configurar o Home Assistant e o contrato completo: [HOME-ASSIS
 
 Toda camada aceita `"when"` para aparecer só em certas condições: `day`, `night`, `rain`, `dry`, `weather` (clima disponível), `noweather`, `goal` (meta do dia batida), `nogoal`, `streak` (sequência de pelo menos 1 dia).
 
+Condições do céu de agora (1.28.0+): `clear` (limpo ou quase), `clouds` (nuvens), `fog` (neblina), `snow` (neve) e `storm` (tempestade). Sem clima, todas
+são falsas. Na tempestade, `rain` também vale: desenhe a camada de `storm` por cima.
+
 Use `"when": "time.moon=4"` (1.28.0+) para mostrar uma camada somente na Lua cheia. Versões anteriores recusam
 o pacote inteiro ("when" desconhecido), em vez de mostrar as fases empilhadas.
 Para selecionar o desenho de cada fase, use camadas de sprite de um quadro na mesma posição,
 cada uma com sua condição de `time.moon=0` a `time.moon=7`. Sem hora válida, essas camadas ficam ocultas.
+Desenhe as fases como no hemisfério norte (crescente iluminada à direita): com a cidade do clima no hemisfério sul, o relógio
+troca sozinho o **sprite** pelo da fase espelhada. Textos e outras camadas usam a fase real.
 
 **Condições e formatos com valores de fora** (formato 2, firmware 1.26.2+; ver [HOME-ASSISTANT.md](HOME-ASSISTANT.md)):
 

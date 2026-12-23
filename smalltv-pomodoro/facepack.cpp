@@ -22,12 +22,13 @@ uint32_t (*uiLiveImageVer)() = nullptr;
 enum : uint8_t { L_RECT, L_CIRCLE, L_LINE, L_TEXT, L_SPRITE, L_MASCOT, L_WEATHER, L_BAR, L_HAND, L_IMAGE, L_ARC, L_TICKS, L_PLANT, L_TYPES };
 enum : uint8_t { F_PIXEL, F_DM, F_GEO, F_DSEG, F_BEBAS, F_OUTFIT, F_RIGHTEOUS, F_FONTS };
 enum : uint8_t { A_LEFT, A_CENTER, A_RIGHT };
-enum : uint8_t { W_ALWAYS, W_DAY, W_NIGHT, W_RAIN, W_DRY, W_WX, W_NOWX, W_GOAL, W_NOGOAL, W_STREAK, W_WHENS };
+enum : uint8_t { W_ALWAYS, W_DAY, W_NIGHT, W_RAIN, W_DRY, W_WX, W_NOWX, W_GOAL, W_NOGOAL, W_STREAK,
+               W_CLEAR, W_CLOUDS, W_FOG, W_SNOW, W_STORM, W_WHENS };  // céu (1.28.0+), pelos códigos do weatherText
 enum : uint8_t { V_SEC, V_MIN, V_HOUR, V_FOCOS, V_HUM, V_VARS };
 static const char TYPES[] PROGMEM = "rect\0circle\0line\0text\0sprite\0mascot\0weather\0bar\0hand\0image\0arc\0ticks\0plant";
 static const char FONTS[] PROGMEM = "pixel\0dm\0geo\0dseg\0bebas\0outfit\0righteous";
 static const char ALIGNS[] PROGMEM = "left\0center\0right";
-static const char WHENS[] PROGMEM = "always\0day\0night\0rain\0dry\0weather\0noweather\0goal\0nogoal\0streak";
+static const char WHENS[] PROGMEM = "always\0day\0night\0rain\0dry\0weather\0noweather\0goal\0nogoal\0streak\0clear\0clouds\0fog\0snow\0storm";
 static const char VARS[] PROGMEM = "sec\0min\0hour\0focos\0hum";
 static const char MOODS[] PROGMEM = "feliz\0dormindo\0focado\0relax\0comemorando\0guarda-chuva\0cachecol\0oculos\0auto";
 // chaves das camadas lidas no formato 2 (filtro da carga, sem "text", "file" e "motion", lidos à parte); fora da função-modelo, senão o PROGMEM não vale
@@ -896,10 +897,31 @@ static MoonPhase cachedMoon(const tm &date) {
   return moon;
 }
 
+// {F1_WD}, {F1_TMAX}, {F1_TMIN} e {F1_RAIN}: previsão de amanhã (F1) até daqui a 4 dias (F4). "--" sem dado.
+static bool forecastVariable(const char *k, const UiState &s, char *v, size_t n) {
+  if (k[0] != 'F' || k[1] < '1' || k[1] >= '0' + UI_DAYS || k[2] != '_') return false;
+  const uint8_t i = k[1] - '0';
+  const UiDay &d = s.wx.d[i];
+  const bool ok = s.weatherOn && s.wx.ok && i < s.wx.nd;
+  int x;
+  k += 3;
+  if (!strcmp_P(k, PSTR("WD"))) {
+    snprintf_P(v, n, PSTR("%s"), s.timeOk ? WD[(s.now.tm_wday + i) % 7] : "--");
+    return true;
+  }
+  if (!strcmp_P(k, PSTR("TMAX"))) x = d.tmax;
+  else if (!strcmp_P(k, PSTR("TMIN"))) x = d.tmin;
+  else if (!strcmp_P(k, PSTR("RAIN"))) x = d.rain == 255 ? INT16_MIN : d.rain;
+  else return false;
+  ok && x != INT16_MIN ? snprintf_P(v, n, PSTR("%d"), x) : snprintf_P(v, n, PSTR("--"));
+  return true;
+}
+
 static void variable(const char *k, const UiState &s, char *v, size_t n) {
   v[0] = 0;
   bool t = s.timeOk, wx = s.weatherOn && s.wx.ok;
   const struct tm &m = s.now;
+  if (forecastVariable(k, s, v, n)) return;
   if (k[0] == 'x' && k[1] == '.') {  // dado empurrado de fora (POST /api/apps/data); "--" se ausente ou vencido
     const char *x = appDataGet(k + 2, s.ms);
     snprintf_P(v, n, PSTR("%s"), x ? x : "--");
@@ -922,7 +944,7 @@ static void variable(const char *k, const UiState &s, char *v, size_t n) {
   else if (!strcmp_P(k, PSTR("MON"))) snprintf_P(v, n, PSTR("%s"), t ? MO[m.tm_mon] : "");
   else if (!strcmp_P(k, PSTR("MO"))) t ? snprintf_P(v, n, PSTR("%02d"), m.tm_mon + 1) : snprintf_P(v, n, PSTR("--"));
   else if (!strcmp_P(k, PSTR("YYYY"))) t ? snprintf_P(v, n, PSTR("%d"), m.tm_year + 1900) : snprintf_P(v, n, PSTR("----"));
-  else if (!strcmp_P(k, PSTR("WK")) || !strcmp_P(k, PSTR("time.week"))) t ? snprintf_P(v, n, PSTR("%d"), isoWeek(m)) : snprintf_P(v, n, PSTR("--"));
+  else if (!strcmp_P(k, PSTR("WK"))) t ? snprintf_P(v, n, PSTR("%d"), isoWeek(m)) : snprintf_P(v, n, PSTR("--"));
   else if (!strcmp_P(k, PSTR("time.moon"))) t ? snprintf_P(v, n, PSTR("%d"), cachedMoon(m).phase) : snprintf_P(v, n, PSTR("--"));
   else if (!strcmp_P(k, PSTR("time.illum"))) t ? snprintf_P(v, n, PSTR("%d"), cachedMoon(m).percent) : snprintf_P(v, n, PSTR("--"));
   else if (!strcmp_P(k, PSTR("AMPM"))) snprintf_P(v, n, PSTR("%s"), t && m.tm_hour >= 12 ? "PM" : "AM");
@@ -930,7 +952,7 @@ static void variable(const char *k, const UiState &s, char *v, size_t n) {
   else if (!strcmp_P(k, PSTR("TMIN"))) wx ? snprintf_P(v, n, PSTR("%d"), (int)lroundf(s.wx.tmin)) : snprintf_P(v, n, PSTR("--"));
   else if (!strcmp_P(k, PSTR("TMAX"))) wx ? snprintf_P(v, n, PSTR("%d"), (int)lroundf(s.wx.tmax)) : snprintf_P(v, n, PSTR("--"));
   else if (!strcmp_P(k, PSTR("HUM"))) wx ? snprintf_P(v, n, PSTR("%d"), s.wx.hum) : snprintf_P(v, n, PSTR("--"));
-  else if (!strcmp_P(k, PSTR("PRESS")) || !strcmp_P(k, PSTR("wx.press"))) wx && s.wx.press ? snprintf_P(v, n, PSTR("%d"), s.wx.press) : snprintf_P(v, n, PSTR("--"));
+  else if (!strcmp_P(k, PSTR("PRESS"))) wx && s.wx.press ? snprintf_P(v, n, PSTR("%d"), s.wx.press) : snprintf_P(v, n, PSTR("--"));
   else if (!strcmp_P(k, PSTR("UNIT"))) snprintf_P(v, n, PSTR("%s"), s.fahr ? "F" : "C");
   else if (!strcmp_P(k, PSTR("RAIN"))) snprintf_P(v, n, PSTR("%s"), wx ? rainSoonText(s.wx.rainIn) : "");
   else if (!strcmp_P(k, PSTR("WX"))) snprintf_P(v, n, PSTR("%s"), wx ? weatherText(s.wx.code) : "");
@@ -968,8 +990,14 @@ static bool isDay(const UiState &s) {
   return !s.timeOk || (s.now.tm_hour >= 6 && s.now.tm_hour < 18);
 }
 
-static bool cond(uint8_t w, const UiState &s) {
-  if (w >= W_MOON) return s.timeOk && cachedMoon(s.now).phase == w - W_MOON;
+// No hemisfério sul a Lua aparece espelhada: o desenho (sprite) da fase N é o da fase 8 - N. Textos usam a fase real.
+static bool cond(uint8_t w, const UiState &s, bool sprite = false) {
+  if (w >= W_MOON) {
+    if (!s.timeOk) return false;
+    uint8_t p = cachedMoon(s.now).phase;
+    if (sprite && s.lat10 < 0) p = (8 - p) % 8;
+    return p == w - W_MOON;
+  }
   if (w >= W_XREF) {
     bool no = w >= W_XNOT;
     const XRef &r = xref[w - (no ? W_XNOT : W_XREF)];
@@ -990,7 +1018,8 @@ static bool cond(uint8_t w, const UiState &s) {
     }
     return no ? !yes : yes;
   }
-  bool wx = s.weatherOn && s.wx.ok;
+  const bool wx = s.weatherOn && s.wx.ok;
+  const int c = s.wx.code;
   switch (w) {
     case W_DAY: return isDay(s);
     case W_NIGHT: return !isDay(s);
@@ -1001,6 +1030,11 @@ static bool cond(uint8_t w, const UiState &s) {
     case W_GOAL: return s.today >= s.dailyGoal;
     case W_NOGOAL: return s.today < s.dailyGoal;
     case W_STREAK: return s.streak > 0;
+    case W_CLEAR: return wx && c >= 0 && c <= 1;
+    case W_CLOUDS: return wx && (c == 2 || c == 3);
+    case W_FOG: return wx && (c == 45 || c == 48);
+    case W_SNOW: return wx && ((c >= 71 && c <= 77) || c == 85 || c == 86);
+    case W_STORM: return wx && c >= 95;
   }
   return true;
 }
@@ -1458,7 +1492,7 @@ void facePackRender(const UiState &s, bool full) {
   for (int i = 0; i < nLay; i++) {
     Layer &L = lay[i];
     if (L.mot != 0xFF) moveLayer(L, s);  // posição do instante, usada abaixo e no desenho das faixas
-    bool vis = cond(L.when, s);
+    bool vis = cond(L.when, s, L.type == L_SPRITE);
     uint32_t sig = vis ? signature(L, s, txt, sizeof txt) : 0;
     if (!full && sig == L.sig) continue;
     Box nb = vis ? measure(L, s, txt) : Box{0, 0, 0, 0};

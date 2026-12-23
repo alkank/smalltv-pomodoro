@@ -133,6 +133,12 @@ the drawing cost, not the number of sprites.
 | `{HUM}` humidity | `{WX}` weather description | `{CITY}` city | `{IP}` |
 | `{FOCOS}` today's focus sessions | `{META}` daily goal | `{STREAK}` consecutive days meeting the goal | `{BEST}` record of consecutive days |
 | `{UNIT}` `C` or `F` (1.19.0+) | `{RAIN}` `chuva 15 min` / `chuva logo`, empty when there is no rain in the next hour (1.19.0+) | | |
+| `{WK}` ISO week (1–53) (1.28.0+) | `{time.moon}` Moon phase (0–7) (1.28.0+) | `{time.illum}` Moon illumination (0–100) (1.28.0+) | `{PRESS}` sea-level pressure (hPa) (1.28.0+) |
+| `{F1_WD}` tomorrow's weekday (1.28.0+) | `{F1_TMAX}` high (1.28.0+) | `{F1_TMIN}` low (1.28.0+) | `{F1_RAIN}` chance of rain in % (1.28.0+) |
+
+Forecast: `F1` is tomorrow; `F2`, `F3` and `F4` are the following days (`{F2_TMAX}`...). Temperatures follow °C or °F, and a value with no data shows
+`--`. Before 1.28.0 these variables are empty, with no error. Moon phases: 0 new, 1 waxing crescent, 2 first quarter, 3 waxing gibbous, 4 full,
+5 waning gibbous, 6 last quarter, 7 waning crescent.
 
 `{TEMP}`, `{TMIN}`, and `{TMAX}` already use the unit selected in the panel (°C or °F).
 
@@ -153,6 +159,10 @@ disappear in them. For Home Assistant setup and the full contract, see [HOME-ASS
 ## Layers
 
 Every layer accepts `"when"` so it appears only under certain conditions: `day`, `night`, `rain`, `dry`, `weather` (weather available), `noweather`, `goal` (daily goal met), `nogoal`, `streak` (a streak of at least 1 day).
+
+Current sky (1.28.0+): `clear`, `clouds`, `fog`, `snow` and `storm`. All are false without weather. During a storm `rain` is also true, so draw the
+`storm` layer on top. `"when": "time.moon=4"` (1.28.0+) shows a layer only at that Moon phase; older versions refuse the whole package. Draw the phases
+as seen from the northern hemisphere: when the weather city is in the south, the clock picks the mirrored **sprite** by itself.
 
 **Conditions with outside values** (format 2, firmware 1.26.2+; see [HOME-ASSISTANT.md](HOME-ASSISTANT.md)):
 

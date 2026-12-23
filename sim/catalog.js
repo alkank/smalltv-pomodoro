@@ -5,6 +5,10 @@ const fs = require('fs'), zlib = require('zlib'), path = require('path');
 const root = path.join(__dirname, '..'), dir = path.join(root, 'faces');
 if (!fs.existsSync(dir)) process.exit(0);
 
+// Recursos da 1.28.0: Lua, semana ISO, pressão, previsão {F1_*} a {F4_*} e o céu no "when". Uma variável desconhecida fica vazia, sem erro, nas anteriores.
+const novo128 = j => (j.layers || []).some(l => /^(time\.moon=|(clear|clouds|fog|snow|storm)$)/.test(l.when || '') ||
+  /\{(WK|PRESS|time\.(moon|illum)|F[1-4]_(WD|TMAX|TMIN|RAIN))\}/.test(JSON.stringify(l.text || '')));
+
 const T = [];
 for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; }
 const crc = b => { let c = 0xffffffff; for (const x of b) c = T[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -41,7 +45,7 @@ for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.json') && f !== 'ca
   const raw = path.join(__dirname, 'out', `pack-${id}.raw`);
   if (fs.existsSync(raw)) fs.writeFileSync(path.join(dir, `${id}.png`), png(fs.readFileSync(raw)));
   list.push({ id, name: j.name || id, author: j.author || '', desc: j.desc || '', file: f, preview: `${id}.png`,
-    size: fs.statSync(path.join(dir, f)).size, ...(j.format >= 2 ? { fw: '1.26.0' } : {}) });  // formato 2: cenas 3D, motion...
+    size: fs.statSync(path.join(dir, f)).size, ...(novo128(j) ? { fw: '1.28.0' } : j.format >= 2 ? { fw: '1.26.0' } : {}) });  // formato 2: cenas 3D, motion...
 }
 fs.writeFileSync(path.join(dir, 'catalog.json'), JSON.stringify({ format: 1, faces: list }, null, 2) + '\n');
 console.log(`catálogo: ${list.length} pacote(s)`);

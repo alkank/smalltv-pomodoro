@@ -153,7 +153,7 @@ static bool fetchWeather() {
   appendFixed(url, cfg.lat, 4);
   url += F("&longitude=");
   appendFixed(url, cfg.lon, 4);
-  url += F("&current=temperature_2m,relative_humidity_2m,weather_code,is_day,surface_pressure"
+  url += F("&current=temperature_2m,relative_humidity_2m,weather_code,is_day,pressure_msl"
            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"
            "&minutely_15=precipitation,precipitation_probability&forecast_minutely_15=4"
            "&timezone=auto&forecast_days=");
@@ -175,7 +175,7 @@ static bool fetchWeather() {
   filter[FPSTR(K_CURRENT)][FPSTR(K_HUM)] = true;
   filter[FPSTR(K_CURRENT)][FPSTR(K_CODE)] = true;
   filter[FPSTR(K_CURRENT)][FPSTR(K_DAY)] = true;
-  filter[FPSTR(K_CURRENT)][F("surface_pressure")] = true;
+  filter[FPSTR(K_CURRENT)][F("pressure_msl")] = true;
   filter[FPSTR(K_CURRENT)][FPSTR(K_TIME)] = true;  // hora local do serviço: a segunda fonte que confirma a do SNTP
   filter[FPSTR(K_UTC_OFF)] = true;
   filter[FPSTR(K_TIMEZONE)] = true;  // fuso da cidade: o painel confere se bate com o do relógio
@@ -196,7 +196,7 @@ static bool fetchWeather() {
   }
   wx.t = doc[FPSTR(K_CURRENT)][FPSTR(K_TEMP)];
   wx.hum = doc[FPSTR(K_CURRENT)][FPSTR(K_HUM)];
-  wx.press = pressureHpa(doc[FPSTR(K_CURRENT)][F("surface_pressure")]);
+  wx.press = pressureHpa(doc[FPSTR(K_CURRENT)][F("pressure_msl")]);
   wx.code = doc[FPSTR(K_CURRENT)][FPSTR(K_CODE)];
   wx.day = doc[FPSTR(K_CURRENT)][FPSTR(K_DAY)] | 1;
   wx.tmax = doc[FPSTR(K_DAILY)][FPSTR(K_TEMP_MAX)][0];

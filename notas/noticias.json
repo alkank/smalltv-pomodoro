@@ -1,9 +1,9 @@
 {
   "pt": [
     {
-      "data": "2026-12-16",
-      "titulo": "Versão 1.28.0: LittleFS 2.11.3, GIF LowMem, novo portal e skeleton no painel",
-      "texto": "A 1.28.0 junta ganhos grandes de fôlego interno e usabilidade: o sistema de arquivos passa para o LittleFS v2.11.3 com recuperação automática no boot, o decodificador AnimatedGIF-LowMem economiza 3,3 KB de RAM por quadro, o portal cativo (192.168.4.1) ganhou o mesmo visual escuro do painel e as fotos e mostradores carregam com skeleton sem ícone de imagem quebrada. Traz também até 3 redes Wi-Fi salvas no boot/painel/portal, o Tomatinho animado no mostrador Tomate e na galeria, barra de progresso ao vivo no OTA e abas por endereço com botão Voltar.",
+      "data": "2026-12-23",
+      "titulo": "Versão 1.28.0 em teste: tomatinho animado, Wi-Fi novo e atualização com barra de progresso",
+      "texto": "Tela: o tomatinho do mostrador Tomate agora se mexe e abre o guarda-chuva quando vai chover. Os textos ganharam acentos, e o relógio mostra uma barra de progresso enquanto atualiza. Wi-Fi e painel: a página de conexão tem visual novo e guarda até três redes. Cada aba tem endereço próprio, o botão voltar do celular funciona, e as fotos aparecem sem ícone quebrado enquanto carregam. Mais segurança para os seus dados: o relógio tenta recuperar a memória preservando ajustes e histórico, os GIFs usam menos memória, e o painel avisa quando um backup ficou incompleto.",
       "link": {
         "href": "versoes.html",
         "texto": "Ver detalhes da versão"
@@ -13,19 +13,23 @@
       "data": "2026-12-14",
       "titulo": "Site reformulado: SmallTV PomoDesk, nova Loja e SmallTV Loader",
       "texto": "O site do projeto ganhou casa nova como SmallTV PomoDesk: página inicial escura mostrando o relógio ao longo do dia, nova Loja com busca, filtros e prévia ao vivo em WebAssembly dos 57 mostradores e 5 miniapps, e a integração do SmallTV Loader sem tomate (download direto em 1 clique, tela acesa com 192.168.4.1 e barra de progresso).",
-      "link": {
-        "href": "galeria.html",
-        "texto": "Abrir a nova Loja"
-      }
+      "links": [
+        {
+          "href": "galeria.html",
+          "texto": "Abrir a nova Loja",
+          "primary": true
+        },
+        {
+          "href": "docs.html#trocar-firmware",
+          "texto": "Ver o SmallTV Loader"
+        }
+      ]
     },
     {
       "data": "2026-12-14",
       "titulo": "MCP do SmallTV PomoDesk: crie mostradores e miniapps com IA",
       "texto": "O servidor MCP local (tools/pomo-desk-mcp) agora permite criar, validar e pré-visualizar mostradores e miniapps diretamente pelo Claude, Codex ou Antigravity. Ele inclui guias de pixel art e do motor de animação, exemplos prontos de cena e miniapp e renderização de prévias em PNG usando o próprio motor do firmware.",
-      "link": {
-        "href": "mcp.html",
-        "texto": "Abrir a página do MCP"
-      }
+      "corpo": "mcp.pt.html"
     },
     {
       "data": "2026-12-11",
@@ -107,9 +111,9 @@
   ],
   "en": [
     {
-      "data": "2026-12-16",
-      "titulo": "Version 1.28.0: LittleFS 2.11.3, LowMem GIF, new Wi-Fi portal and skeleton loading",
-      "texto": "Version 1.28.0 brings major memory, storage and UI upgrades: LittleFS v2.11.3 with automatic corruption recovery on boot, our AnimatedGIF-LowMem decoder (-3.3 KB per frame), a dark captive Wi-Fi portal matching the web panel, and skeleton shimmer placeholders with clean image fade-in. Also includes up to 3 saved Wi-Fi networks across boot/panel/portal, the animated little tomato on both the built-in Tomato face and the gallery, live OTA progress bars, and per-tab URLs with mobile Back support.",
+      "data": "2026-12-23",
+      "titulo": "Version 1.28.0 in testing: animated tomato, new Wi-Fi page and updates with a progress bar",
+      "texto": "Screen: the little tomato on the Tomato face now moves and opens an umbrella when rain is coming. On-screen text now has accents, and the clock shows a progress bar while it updates. Wi-Fi and panel: the connection page has a new look and remembers up to three networks. Each tab has its own address, the phone's back button works, and photos load without a broken image icon. Better care for your data: the clock tries to recover its storage while keeping settings and history, GIFs use less memory, and the panel tells you when a backup is incomplete.",
       "link": {
         "href": "releases.html",
         "texto": "See release details"
@@ -119,19 +123,23 @@
       "data": "2026-12-14",
       "titulo": "Redesigned site: SmallTV PomoDesk, new Store and SmallTV Loader",
       "texto": "The project site has a new look as SmallTV PomoDesk: a dark home page walking through a day with the clock, a new Store with search, filters and live WebAssembly previews of all 57 faces and 5 miniapps, and the tomato-free SmallTV Loader integrated with direct download, live screen instructions and progress bar.",
-      "link": {
-        "href": "docs.html#trocar-firmware",
-        "texto": "See the SmallTV Loader"
-      }
+      "links": [
+        {
+          "href": "gallery.html",
+          "texto": "Open the new Store",
+          "primary": true
+        },
+        {
+          "href": "docs.html#trocar-firmware",
+          "texto": "See the SmallTV Loader"
+        }
+      ]
     },
     {
       "data": "2026-12-14",
       "titulo": "SmallTV PomoDesk MCP: build faces and miniapps with AI",
       "texto": "The local MCP server (tools/pomo-desk-mcp) lets you create, validate and preview clock faces and live miniapps right from Claude, Codex or Antigravity. It bundles pixel-art and animation-engine guidelines, worked scene and miniapp examples, and real PNG previews rendered by the firmware's own engine.",
-      "link": {
-        "href": "mcp.html",
-        "texto": "Open the MCP page"
-      }
+      "corpo": "mcp.en.html"
     },
     {
       "data": "2026-12-11",

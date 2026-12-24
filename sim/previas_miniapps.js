@@ -23,6 +23,7 @@ const MINIAPPS = [
   ['../miniapps/social/social-contador.json', 'miniapps-estados/social-contador.json'],
   ['../miniapps/ar-sol/ar-sol.json', 'miniapps-estados/ar-sol.json'],
   ['../miniapps/agenda/agenda.json', 'miniapps-estados/agenda.json'],
+  ['../miniapps/cotacao/cotacao.json', 'miniapps-estados/cotacao.json'],
 ];
 
 const T = [];

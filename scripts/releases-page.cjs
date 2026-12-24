@@ -49,28 +49,28 @@ for (const x of list) if (!x.notas) {  // release sem notas em nenhum lugar: usa
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const L = {
   pt: {
-    lang: 'pt-BR', file: 'versoes.html', root: '', title: 'Versões — SmallTV Pomodoro', h1: 'Versões',
-    desc: 'Todas as versões do firmware SmallTV Pomodoro, com as novidades de cada uma e os arquivos para baixar.',
+    lang: 'pt-BR', file: 'versoes.html', root: '', title: 'Versões — SmallTV PomoDesk', h1: 'Versões',
+    desc: 'Todas as versões do firmware SmallTV PomoDesk, com as novidades de cada uma e os arquivos para baixar.',
     lead: 'Todas as versões do firmware, da mais nova para a mais antiga, com o que mudou em cada uma e os arquivos. Para atualizar, o mais fácil é o botão <strong>Atualizar agora</strong> no painel do relógio; os arquivos daqui são para instalar pelo <code>/update</code> ou conferir.',
     avoid: v => `<strong>Não use a ${v.map(x => `<a href="#v${x}">v${x}</a>`).join(' nem a ')}.</strong> A 1.15.1 aumentava a imagem fantasma da tela e a 1.20.0 podia deixar o relógio sem ligar. Se o seu já não liga, siga o <a href="https://github.com/${REPO}/blob/main/docs/RECUPERACAO.md">guia de recuperação</a>.`,
     latest: 'mais recente', pre: 'teste', bad: 'não use', gone: 'retirada',
     serie: (s, a, b) => `${s} (teste) — ${a} a ${b}`, each: 'Ver cada versão',
     files: 'Arquivos', gh: 'Ver no GitHub', sig: 'assinatura', sums: 'SHA256SUMS',
     help: 'Pelo <code>/update</code>, envie o <code>.bin.gz</code> sem descompactar; a partir da 1.20.1 envie junto o <code>.bin.gz.sig</code> (a assinatura). O <code>.bin</code> sem compressão serve para gravar pelo cabo USB-TTL. <code>SHA256SUMS.txt</code> confere os arquivos.',
-    count: n => `${n} versões`, nav: ['Início', 'Recursos', 'Docs', 'Versões', 'Novidades', 'Jogo'], navHref: ['./', 'galeria.html', 'docs.html', 'versoes.html', 'novidades.html', 'jogo.html'],
+    count: n => `${n} versões`, nav: ['Início', 'Loja', 'MCP', 'Docs', 'Versões', 'Novidades', 'Jogo'], navHref: ['./', 'galeria.html', 'mcp.html', 'docs.html', 'versoes.html', 'novidades.html', 'jogo.html'],
     other: 'en/releases.html', otherLang: 'EN',
     date: { locale: 'pt-BR', opt: { day: 'numeric', month: 'short', year: 'numeric' } },
   },
   en: {
-    lang: 'en', file: 'en/releases.html', root: '../', title: 'Releases — SmallTV Pomodoro', h1: 'Releases',
-    desc: 'Every SmallTV Pomodoro firmware release, with what changed in each one and the files to download.',
+    lang: 'en', file: 'en/releases.html', root: '../', title: 'Releases — SmallTV PomoDesk', h1: 'Releases',
+    desc: 'Every SmallTV PomoDesk firmware release, with what changed in each one and the files to download.',
     lead: 'Every firmware release, newest first, with what changed in each one and its files. The easiest way to update is the <strong>Update now</strong> button in the clock\'s panel; the files here are for installing through <code>/update</code> or for checking.',
     avoid: v => `<strong>Do not use ${v.map(x => `<a href="#v${x}">v${x}</a>`).join(' or ')}.</strong> 1.15.1 made screen ghosting worse and 1.20.0 could leave the clock unable to start. If yours no longer starts, follow the <a href="https://github.com/${REPO}/blob/main/docs/RECUPERACAO.md">recovery guide</a> (in Portuguese).`,
     latest: 'latest', pre: 'test', bad: 'do not use', gone: 'withdrawn',
     serie: (s, a, b) => `${s} (test) — ${a} to ${b}`, each: 'See each version',
     files: 'Files', gh: 'View on GitHub', sig: 'signature', sums: 'SHA256SUMS',
     help: 'Through <code>/update</code>, send the <code>.bin.gz</code> without unpacking it; from 1.20.1 on, send the <code>.bin.gz.sig</code> (the signature) with it. The uncompressed <code>.bin</code> is for flashing over a USB-TTL cable. <code>SHA256SUMS.txt</code> checks the files.',
-    count: n => `${n} releases`, nav: ['Home', 'Add-ons', 'Docs', 'Releases', 'News', 'Game'], navHref: ['./', 'gallery.html', 'docs.html', 'releases.html', 'news.html', 'game.html'],
+    count: n => `${n} releases`, nav: ['Home', 'Store', 'MCP', 'Docs', 'Releases', 'News', 'Game'], navHref: ['./', 'gallery.html', 'mcp.html', 'docs.html', 'releases.html', 'news.html', 'game.html'],
     other: 'versoes.html', otherLang: 'PT',
     date: { locale: 'en-US', opt: { day: 'numeric', month: 'short', year: 'numeric' } },
   },
@@ -155,7 +155,7 @@ for (const x of list) {
 }
 
 function page(t, code) {
-  const nav = t.nav.map((n, i) => `<a href="${t.navHref[i]}"${i === 3 ? ' aria-current="page"' : ''}>${n}</a>`).join('\n      ');
+  const nav = t.nav.map((n, i) => `<a href="${t.navHref[i]}"${i === 4 ? ' aria-current="page"' : ''}>${n}</a>`).join('\n      ');
   return `<!doctype html>
 <html lang="${t.lang}">
 <head>
@@ -179,7 +179,7 @@ function page(t, code) {
 
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="./"><img class="px" src="${t.root}img/tomate.svg" alt=""><span>SmallTV Pomodoro</span></a>
+    <a class="brand" href="./"><img class="px" src="${t.root}img/tomate.svg" alt=""><span>SmallTV PomoDesk</span></a>
     <input type="checkbox" id="menu-t" class="menu-t" aria-label="Menu"><label for="menu-t" class="menu-b" title="Menu"><span></span></label>
     <nav class="nav">
       ${nav}

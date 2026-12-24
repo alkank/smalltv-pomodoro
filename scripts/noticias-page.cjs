@@ -9,6 +9,8 @@
 //                          "link" é opcional; href relativo ao site (ex.: "versoes.html") ou endereço completo.
 //                          "imgs" é opcional: [{"src", "alt", "w", "h"}], src relativo à raiz do site (ex.: "img/novidades/1.27/clima.png");
 //                          w e h são o tamanho do arquivo em pixels (evitam o pulo da página enquanto a imagem carrega).
+//                          "links" (opcional, no lugar de "link"): vários botões, [{"href", "texto", "primary"}].
+//                          "corpo" (opcional, no lugar de texto, imgs e link): arquivo HTML em notas/noticias/, escrito por nós.
 //  - notas/proximas.json   a seção "O que vem por aí" (opcional), por idioma:
 //                          {"pt": {"titulo", "lead", "itens": [{"t", "d", "i"}], "link": {"href", "texto"}}, "en": {...}}; "i" (opcional) = ícone de img/icons/ sem .svg
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
@@ -25,19 +27,19 @@ const PROX = lerJson(path.join(ROOT, 'notas', 'proximas.json'));
 
 const L = {
   pt: {
-    lang: 'pt-BR', file: 'novidades.html', root: '', title: 'Novidades — SmallTV Pomodoro', h1: 'Novidades',
-    desc: 'Novidades do SmallTV Pomodoro: o que saiu, o que está em teste e o que vem por aí.',
+    lang: 'pt-BR', file: 'novidades.html', root: '', title: 'Novidades — SmallTV PomoDesk', h1: 'Novidades',
+    desc: 'Novidades do SmallTV PomoDesk: o que saiu, o que está em teste e o que vem por aí.',
     lead: 'O que saiu, o que está em teste e o que vem por aí, da mais nova para a mais antiga. Os arquivos de cada versão estão em <a href="versoes.html">Versões</a>.',
     eyebrow: 'Projeto', empty: 'Ainda não há novidades por aqui.',
-    nav: ['Início', 'Recursos', 'Docs', 'Versões', 'Novidades', 'Jogo'], navHref: ['./', 'galeria.html', 'docs.html', 'versoes.html', 'novidades.html', 'jogo.html'],
+    nav: ['Início', 'Loja', 'MCP', 'Docs', 'Versões', 'Novidades', 'Jogo'], navHref: ['./', 'galeria.html', 'mcp.html', 'docs.html', 'versoes.html', 'novidades.html', 'jogo.html'],
     other: 'en/news.html', otherLang: 'EN', date: { locale: 'pt-BR', opt: { day: 'numeric', month: 'short', year: 'numeric' } },
   },
   en: {
-    lang: 'en', file: 'en/news.html', root: '../', title: 'News — SmallTV Pomodoro', h1: 'News',
-    desc: 'SmallTV Pomodoro news: what is out, what is being tested and what is coming.',
+    lang: 'en', file: 'en/news.html', root: '../', title: 'News — SmallTV PomoDesk', h1: 'News',
+    desc: 'SmallTV PomoDesk news: what is out, what is being tested and what is coming.',
     lead: 'What is out, what is being tested and what is coming, newest first. The files for each version are under <a href="releases.html">Releases</a>.',
     eyebrow: 'Project', empty: 'No news here yet.',
-    nav: ['Home', 'Add-ons', 'Docs', 'Releases', 'News', 'Game'], navHref: ['./', 'gallery.html', 'docs.html', 'releases.html', 'news.html', 'game.html'],
+    nav: ['Home', 'Store', 'MCP', 'Docs', 'Releases', 'News', 'Game'], navHref: ['./', 'gallery.html', 'mcp.html', 'docs.html', 'releases.html', 'news.html', 'game.html'],
     other: 'novidades.html', otherLang: 'PT', date: { locale: 'en-US', opt: { day: 'numeric', month: 'short', year: 'numeric' } },
   },
 };
@@ -51,10 +53,13 @@ function noticia(n, t) {
     const w = +i.w, h = +i.h, px = /\.png$/.test(i.src) ? 'image-rendering:pixelated;' : '';
     return `<img src="${t.root}${esc(i.src)}" alt="${esc(i.alt || '')}" width="${w}" height="${h}" loading="lazy" style="${px}width:calc(50% - 6px);max-width:180px;height:auto;border-radius:10px;background:#000">`;
   }).join('')}</div>` : '';
-  const link = n.link && n.link.href ? `\n    <div class="btns"><a class="btn small" href="${esc(n.link.href)}">${esc(n.link.texto || n.link.href)}</a></div>` : '';
+  const links = (n.links || [n.link]).filter(l => l && l.href);
+  const link = links.length ? `\n    <div class="btns">${links.map(l => `<a class="btn small${l.primary ? ' primary' : ''}" href="${esc(l.href)}">${esc(l.texto || l.href)}</a>`).join('')}</div>` : '';
+  if (n.corpo && !/^[a-z0-9.-]+\.html$/.test(n.corpo)) throw new Error('corpo inválido: ' + n.corpo);
+  const corpo = n.corpo ? fs.readFileSync(path.join(ROOT, 'notas', 'noticias', n.corpo), 'utf8').replace(/\r\n/g, '\n').trimEnd() : `    <p>${esc(n.texto)}</p>${imgs}${link}`;
   return `  <article class="rel">
     <div class="rel-head"><h2>${esc(n.titulo)}</h2>${date ? `<time datetime="${esc(data)}">${date}</time>` : ''}</div>
-    <p>${esc(n.texto)}</p>${imgs}${link}
+${corpo}
   </article>`;
 }
 
@@ -109,7 +114,7 @@ function page(t, code) {
 
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="./"><img class="px" src="${t.root}img/tomate.svg" alt=""><span>SmallTV Pomodoro</span></a>
+    <a class="brand" href="./"><img class="px" src="${t.root}img/tomate.svg" alt=""><span>SmallTV PomoDesk</span></a>
     <input type="checkbox" id="menu-t" class="menu-t" aria-label="Menu"><label for="menu-t" class="menu-b" title="Menu"><span></span></label>
     <nav class="nav">
       ${nav}

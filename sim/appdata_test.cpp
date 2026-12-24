@@ -711,6 +711,9 @@ static void exemplos(Tela *tela) {
     {"../miniapps/social/social-contador.json", "miniapps-estados/social-contador.json", "so_n,so_r"},
   };
   std::vector<std::vector<std::string>> enviosCasos[7];
+    {"../miniapps/ar-sol/ar-sol.json", "miniapps-estados/ar-sol.json", "as_ar,as_uv"},
+  };
+  std::vector<std::vector<std::string>> enviosCasos[sizeof(casos) / sizeof(casos[0])];
   appDataClear();
   UiState st = estado();
   st.ms = 0xFFFF0000u;  // atravessa a volta do millis()

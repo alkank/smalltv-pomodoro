@@ -709,12 +709,8 @@ static void exemplos(Tela *tela) {
     {"../docs/exemplos/musica-vidro.json", "miniapps-estados/musica-vidro.json", "mu_art,mu_dur,mu_pos,mu_st,mu_tit"},
     {"../docs/exemplos/musica-mini.json", "miniapps-estados/musica-mini.json", "mu_art,mu_dur,mu_pos,mu_st,mu_tit"},
     {"../miniapps/social/social-contador.json", "miniapps-estados/social-contador.json", "so_n,so_r"},
-  };
-  std::vector<std::vector<std::string>> enviosCasos[7];
     {"../miniapps/ar-sol/ar-sol.json", "miniapps-estados/ar-sol.json", "as_ar,as_uv"},
-  };
     {"../miniapps/agenda/agenda.json", "miniapps-estados/agenda.json", "ag_h,ag_t"},
-  };
     {"../miniapps/cotacao/cotacao.json", "miniapps-estados/cotacao.json", "ct_m,ct_v"},
   };
   std::vector<std::vector<std::string>> enviosCasos[sizeof(casos) / sizeof(casos[0])];

@@ -36,13 +36,15 @@ obj(c, o => cola(o.P, 67, 62, cinza));
 obj(c, o => { o.R(50, 70, 4, 7, 'G'); o.R(51, 66, 2, 4, 'G'); o.R(51, 65, 2, 2, 'y'); o.R(50, 72, 4, 2, 'w'); o.R(53, 70, 1, 7, 'g'); });
 const tiles = fatias(c, [[16, 48], [48, 80]]);
 // fogos: sobe, abre, cai e some; cada um com ciclo próprio
-const fogo = (n, R0, nf, fps, pal, raios) => anim(c, n, 2 * R0 + 1, 2 * R0 + 1, nf, fps, pal, (Pp, f) => {
+// ini: em que ponto do ciclo cada um começa (o primeiro quadro é o da prévia: já com fogos abertos)
+const fogo = (n, R0, nf, fps, pal, raios, ini) => anim(c, n, 2 * R0 + 1, 2 * R0 + 1, nf, fps, pal, (Pp, q) => {
+  const f = (q + ini) % nf;
   if (f === 0) { Pp(R0, R0 + 5, 'c'); Pp(R0, R0 + 4, 'b'); return; } if (f === 1) { for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) Pp(R0 + i, R0 + j, 'a'); return; }
   const g = f - 1, r = R0 * (1 - Math.pow(.52, g)); if (g > 7) return;
   for (let k = 0; k < raios; k++) { const a = k / raios * Math.PI * 2 + .2, m = k % 2 ? .66 : 1; for (let s = 0; s < (g < 5 ? 3 : 2); s++) { const q = r * m - s * 1.25; if (q < 1 || (g > 5 && (k + g + s) % 3 === 0)) continue; Pp(R0 + q * Math.cos(a), R0 + q * Math.sin(a) + g * g * .05, g > 5 ? 'c' : s === 0 ? (g < 4 ? 'a' : 'b') : s === 1 ? 'b' : 'c'); } } });
-fogo('f1', 10, 12, 5, { a: '#fff6d8', b: '#ffd36b', c: '#d9813c' }, 16);
-fogo('f2', 8, 14, 4, { a: '#ffe3ef', b: '#ff86b0', c: '#b04a8a' }, 14);
-fogo('f3', 7, 11, 4, { a: '#e6ffff', b: '#7fe0e8', c: '#3f8fb8' }, 12);
+fogo('f1', 10, 12, 5, { a: '#fff6d8', b: '#ffd36b', c: '#d9813c' }, 16, 5);
+fogo('f2', 8, 14, 4, { a: '#ffe3ef', b: '#ff86b0', c: '#b04a8a' }, 14, 4);
+fogo('f3', 7, 11, 4, { a: '#e6ffff', b: '#7fe0e8', c: '#3f8fb8' }, 12, 3);
 anim(c, 'rabo', 7, 7, 4, 2, PGATO, rabo);
 const sp = (sprite, x, y) => ({ type: 'sprite', sprite, size: 3, x: x * 3, y: y * 3 });
 const L = [...backLayers(c), sp('f1', 26, 31), sp('f2', 56, 31), sp('f3', 43, 36), ...tiles,

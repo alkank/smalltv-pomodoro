@@ -1,4 +1,4 @@
-// Peças comuns das cenas da 1.28: contorno automático, fatias alinhadas e o gato.
+// Peças comuns das cenas em tela cheia: contorno automático, fatias alinhadas e o gato.
 const NEVE = { k: '#0a0f24', w: '#eef3ff', n: '#c4d2ee', s: '#8da0cf', h: '#5168a3', H: '#34497f', y: '#ffd36b', o: '#f08a3c', r: '#b8383c', R: '#7a2433', b: '#4a2a21', B: '#7b4a30', e: '#a96c42' };
 // desenha um objeto à parte, contorna com a cor k e cola na cena
 function obj(c, fn, k = 'k', abaixo = true) {

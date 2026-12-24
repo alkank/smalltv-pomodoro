@@ -7,7 +7,7 @@ function between(a, b, from = 0) {
   if (i < 0 || j < 0) throw Error('não achei: ' + a + ' ... ' + b);
   return source.slice(i, j);
 }
-const helpers = between('static void htmlEscapeAppend(', '\n}\n') + '\n}\n' + between('static void addTr(', 'void startPortal() {');   // htmlEscapeAppend, addTr, ADD_TR, PORTAL_HEAD
+const helpers = between('static void htmlEscapeAppend(', '\n}\n') + '\n}\n' + between('static void addTr(String &o, PGM_P pt, PGM_P en, PGM_P es) {', 'void startPortal() {');   // htmlEscapeAppend, addTr, ADD_TR, PORTAL_HEAD
 const whyNote = between('void portalWhyNote(String &c) {', '\n}\n') + '\n}\n';   // frase do motivo da última falha (código real)
 const secBody = between('void secHeaders() {', '\n}') + '\n}';
 const pageLangStruct = between('struct PageLang {', '\n};') + '\n};';

@@ -245,18 +245,12 @@ if command -v g++ >/dev/null && [ -z "${LOCALAPPDATA:-}" ]; then
   bash sim/testes.sh 2000
 else  # Windows: gera os .cpp com o node daqui e roda no WSL
   mkdir -p build/testes
-  node sim/security_test.cjs build/testes/sec.cpp
-  node sim/stats_test.cjs build/testes/stats.cpp
-  node sim/jpg_nomem_test.cjs build/testes/jpg_nomem.cpp
-  node sim/portal_test.cjs build/testes/portal.cpp
-  node sim/idioma_test.cjs build/testes/idioma.cpp
-  node sim/telemetria_test.cjs build/testes/telemetria.cpp
-  node sim/state_cfg_test.cjs build/testes/state_cfg.cpp
-  node sim/wifi_ip_test.cjs build/testes/wifi_ip.cpp
-  node sim/portal_retry_test.cjs build/testes/portal_retry.cpp
-  node sim/painel_etag_test.cjs build/testes/painel_etag.cpp
-  node sim/fs_mount_test.cjs build/testes/fs_mount.cpp
-  node sim/brilho_loop_test.cjs build/testes/brilho_loop.cpp
+  rm -f build/testes/*.cpp
+  # a lista sai do sim/testes.sh, para um teste novo não ficar de fora aqui
+  while read -r js cpp; do node "sim/$js" "build/testes/$cpp.cpp"; done < <(sed -nE 's/^ *node ([a-z_]+\.cjs) "\$G\/([a-z_]+)\.cpp".*/\1 \2/p' sim/testes.sh)
+  # com GEN, o testes.sh não tem node e pula estas três
+  node scripts/idiomas-gerar.cjs --check
+  (cd sim && node wifi_conexao_fonte_test.cjs && node idiomas_gerar_test.cjs)
   L="/mnt/$(pwd -W | cut -c1 | tr 'A-Z' 'a-z')$(pwd -W | cut -c3-)"
   MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -- bash -c "GEN=$L/build/testes bash $L/sim/testes.sh 2000"
 fi

@@ -713,6 +713,8 @@ static void exemplos(Tela *tela) {
   std::vector<std::vector<std::string>> enviosCasos[7];
     {"../miniapps/ar-sol/ar-sol.json", "miniapps-estados/ar-sol.json", "as_ar,as_uv"},
   };
+    {"../miniapps/agenda/agenda.json", "miniapps-estados/agenda.json", "ag_h,ag_t"},
+  };
   std::vector<std::vector<std::string>> enviosCasos[sizeof(casos) / sizeof(casos[0])];
   appDataClear();
   UiState st = estado();

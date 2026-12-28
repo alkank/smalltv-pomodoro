@@ -21,6 +21,7 @@ const MINIAPPS = [
   ['apps-seeds/tokensmall-trio.json', 'miniapps-estados/tokensmall-trio.json'],
   ['apps-seeds/tokensmall-combinado.json', 'miniapps-estados/tokensmall-combinado.json'],
   ['../miniapps/social/social-contador.json', 'miniapps-estados/social-contador.json'],
+  ['../miniapps/ar-sol/ar-sol.json', 'miniapps-estados/ar-sol.json'],
 ];
 
 const T = [];

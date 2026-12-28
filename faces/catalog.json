@@ -64,7 +64,7 @@
       "desc": "Relogio escuro com semana ISO, fase da Lua em pixel art e pressao atmosferica",
       "file": "barometro-lua.json",
       "preview": "barometro-lua.png",
-      "size": 8647,
+      "size": 5738,
       "fw": "1.26.0"
     },
     {
@@ -265,6 +265,15 @@
       "fw": "1.26.0"
     },
     {
+      "id": "lanterna-dourada",
+      "name": "Lanterna dourada",
+      "author": "davicorrea0",
+      "desc": "Noite de festa: lanternas, nuvens e o 福 da sorte. 福: Fusion Pixel (OFL)",
+      "file": "lanterna-dourada.json",
+      "preview": "lanterna-dourada.png",
+      "size": 7392
+    },
+    {
       "id": "lareira",
       "name": "Lareira de Natal",
       "author": "davicorrea0",
@@ -273,15 +282,6 @@
       "preview": "lareira.png",
       "size": 11282,
       "fw": "1.26.0"
-    },
-    {
-      "id": "lanterna-dourada",
-      "name": "Lanterna dourada",
-      "author": "davicorrea0",
-      "desc": "Noite de festa: lanternas, nuvens e o 福 da sorte. 福: Fusion Pixel (OFL)",
-      "file": "lanterna-dourada.json",
-      "preview": "lanterna-dourada.png",
-      "size": 7392
     },
     {
       "id": "listras",
@@ -345,6 +345,16 @@
       "file": "nixie.json",
       "preview": "nixie.png",
       "size": 3640
+    },
+    {
+      "id": "noite-lunar",
+      "name": "Noite lunar",
+      "author": "davicorrea0",
+      "desc": "Céu noturno calmo com a fase real da Lua, iluminação, semana ISO e pressão atmosférica",
+      "file": "noite-lunar.json",
+      "preview": "noite-lunar.png",
+      "size": 8277,
+      "fw": "1.26.0"
     },
     {
       "id": "odisseia-estelar",

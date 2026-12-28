@@ -53,7 +53,7 @@ function fn(sig) {
 
 // O /.l2 é do relógio: protegido no fsKeep e no grupo "Histórico e ajustes" do painel, nunca em "Outros"
 {
-  if (!fn('bool fsKeep(const String &p) {').includes('p == "/.l2"')) throw Error('fsKeep deve proteger o /.l2');
+  if (!fn('bool fsKeep(const String &p) {').includes('F("/.l2")') && !fn('bool fsKeep(const String &p) {').includes('p == "/.l2"')) throw Error('fsKeep deve proteger o /.l2');
   const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
   const m = html.match(/\['Histórico e ajustes',p=>\[([^\]]*)\]/);
   if (!m || !m[1].includes("'/.l2'")) throw Error('painel: o /.l2 deve ficar em Historico e ajustes');

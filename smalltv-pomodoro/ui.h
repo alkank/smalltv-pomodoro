@@ -162,6 +162,14 @@ extern uint8_t uiLang;
 // O ponteiro vale até mais 5 chamadas de tr(); quem guarda o texto deve copiar.
 const char *trP(PGM_P pt, PGM_P en, PGM_P es);
 #define tr(pt, en, es) trP(PSTR(pt), PSTR(en), PSTR(es))
+// Formata templates de tradução sem passar texto externo (pacote de idioma) como format string de snprintf:
+// aceita %u, %d, %02d e %s (e %%), evitando alertas de format string controlada por arquivo (CodeQL).
+void trFmtU(char *dst, size_t n, const char *tpl, unsigned val);
+void trFmtD(char *dst, size_t n, const char *tpl, int val);
+void trFmtS(char *dst, size_t n, const char *tpl, const char *s);
+void trFmtUS(char *dst, size_t n, const char *tpl, unsigned u, const char *s);
+void trFmtUSS(char *dst, size_t n, const char *tpl, unsigned u, const char *s1, const char *s2);
+void trFmtHHMM(char *dst, size_t n, const char *tpl, int h, int m);
 // Uma linha de 240 pixels alinhada a 4 bytes, compartilhada: a cópia alinhada que o SPI exige (tftPixels), o
 // desenho do GIF e a linha do Flip. Nunca há dois usos ao mesmo tempo (um buffer só em vez de três: ~700 bytes).
 uint16_t *uiRowBuf();

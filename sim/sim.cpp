@@ -1791,6 +1791,15 @@ static int testIdiomaTela() {
   fails += uiLang != 0 || strcmp(WD[1], "SEG") || strcmp(MO[3], "ABR") || strcmp(trP(PSTR("PT"), PSTR("EN"), PSTR("ES")), "PT");
   uiSetLang(6);  // pacote de idioma sem o arquivo: inglês
   fails += uiLang != 1 || strcmp(WD[1], "MON") || strcmp(MO[3], "APR") || strcmp(trP(PSTR("PT"), PSTR("EN"), PSTR("ES")), "EN");
+  {  // formatacao segura de templates (CodeQL: sem passar string externa para snprintf)
+    char fb[32];
+    trFmtU(fb, sizeof fb, "t %u %n %s %x %%", 7);
+    fails += strcmp(fb, "t 7 %n %s %x %") != 0;
+    trFmtHHMM(fb, sizeof fb, "fim %02d:%02d", 9, 5);
+    fails += strcmp(fb, "fim 09:05") != 0;
+    trFmtUSS(fb, sizeof fb, "%u %s %s", 2, "focos", "10.0.0.1");
+    fails += strcmp(fb, "2 focos 10.0.0.1") != 0;
+  }
   fails += testPacoteIdioma();
 
   {  // sequências cortadas e bytes soltos: o sanitizer acusa qualquer leitura fora da string

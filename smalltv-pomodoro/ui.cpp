@@ -56,6 +56,89 @@ void uiSetLang(uint8_t lang) {
   }
   uiInvalidate();
 }
+static void trFmtPut(char *dst, size_t n, size_t &o, char ch) {
+  if (o + 1 < n) dst[o++] = ch;
+}
+static void trFmtPutStr(char *dst, size_t n, size_t &o, const char *s) {
+  if (!s) return;
+  while (*s && o + 1 < n) dst[o++] = *s++;
+}
+static void trFmtPutNum(char *dst, size_t n, size_t &o, long v, bool isUnsigned, int width, bool zeroPad) {
+  char tmp[16];
+  size_t len = 0;
+  bool neg = false;
+  unsigned long u;
+  if (!isUnsigned && v < 0) {
+    neg = true;
+    u = (unsigned long)(-(v + 1)) + 1u;
+  } else {
+    u = (unsigned long)v;
+  }
+  do {
+    tmp[len++] = (char)('0' + (u % 10u));
+    u /= 10u;
+  } while (u && len < sizeof tmp);
+  if (neg) trFmtPut(dst, n, o, '-');
+  for (int pad = width - (int)len - (neg ? 1 : 0); pad > 0; pad--)
+    trFmtPut(dst, n, o, zeroPad ? '0' : ' ');
+  while (len) trFmtPut(dst, n, o, tmp[--len]);
+}
+static void trFmtExec(char *dst, size_t n, const char *tpl,
+                      const unsigned long *nums, const bool *isU, int nNums,
+                      const char *const *strs, int nStrs) {
+  if (!n) return;
+  size_t o = 0;
+  int ni = 0, si = 0;
+  for (const char *p = tpl ? tpl : ""; *p && o + 1 < n; p++) {
+    if (*p != '%') { trFmtPut(dst, n, o, *p); continue; }
+    p++;
+    if (!*p) break;
+    if (*p == '%') { trFmtPut(dst, n, o, '%'); continue; }
+    bool zeroPad = false;
+    int width = 0;
+    if (*p == '0') { zeroPad = true; p++; }
+    while (*p >= '0' && *p <= '9') { width = width * 10 + (*p - '0'); p++; }
+    if ((*p == 'u' || *p == 'd') && ni < nNums) {
+      trFmtPutNum(dst, n, o, (long)nums[ni], isU[ni], width, zeroPad);
+      ni++;
+    } else if (*p == 's' && si < nStrs) {
+      trFmtPutStr(dst, n, o, strs[si++]);
+    } else if (*p) {
+      trFmtPut(dst, n, o, '%');
+      trFmtPut(dst, n, o, *p);
+    } else {
+      break;
+    }
+  }
+  dst[o] = 0;
+}
+void trFmtU(char *dst, size_t n, const char *tpl, unsigned val) {
+  unsigned long nums[1] = {val}; bool isU[1] = {true};
+  trFmtExec(dst, n, tpl, nums, isU, 1, nullptr, 0);
+}
+void trFmtD(char *dst, size_t n, const char *tpl, int val) {
+  unsigned long nums[1] = {(unsigned long)(long)val}; bool isU[1] = {false};
+  trFmtExec(dst, n, tpl, nums, isU, 1, nullptr, 0);
+}
+void trFmtS(char *dst, size_t n, const char *tpl, const char *s) {
+  const char *strs[1] = {s};
+  trFmtExec(dst, n, tpl, nullptr, nullptr, 0, strs, 1);
+}
+void trFmtUS(char *dst, size_t n, const char *tpl, unsigned u, const char *s) {
+  unsigned long nums[1] = {u}; bool isU[1] = {true};
+  const char *strs[1] = {s};
+  trFmtExec(dst, n, tpl, nums, isU, 1, strs, 1);
+}
+void trFmtUSS(char *dst, size_t n, const char *tpl, unsigned u, const char *s1, const char *s2) {
+  unsigned long nums[1] = {u}; bool isU[1] = {true};
+  const char *strs[2] = {s1, s2};
+  trFmtExec(dst, n, tpl, nums, isU, 1, strs, 2);
+}
+void trFmtHHMM(char *dst, size_t n, const char *tpl, int h, int m) {
+  unsigned long nums[2] = {(unsigned long)(long)h, (unsigned long)(long)m}; bool isU[2] = {false, false};
+  trFmtExec(dst, n, tpl, nums, isU, 2, nullptr, 0);
+}
+
 // WD/MO em letras latinas (inglês) para as fontes que só têm ASCII, com o pacote ativo
 void uiWdLatin(int i, char *out, size_t n) { strncpy_P(out, WD_L[1][i], n - 1); out[n - 1] = 0; }
 void uiMoLatin(int i, char *out, size_t n) { strncpy_P(out, MO_L[1][i], n - 1); out[n - 1] = 0; }
@@ -561,7 +644,7 @@ const char *rainSoonText(uint8_t m) {
   static char b[20];
   if (!m) return "";
   if (m < 15) return tr("chuva logo", "rain soon", "lluvia ya");
-  snprintf(b, sizeof b, tr("chuva %u min", "rain %u min", "lluvia %u min"), m);  // curto: cabe ao lado do tomate
+  trFmtU(b, sizeof b, tr("chuva %u min", "rain %u min", "lluvia %u min"), m);  // curto: cabe ao lado do tomate
   return b;
 }
 
@@ -1383,7 +1466,7 @@ void uiRenderPomodoro(const UiState &s) {
     time_t end = mktime(&t) + secs;
     localtime_r(&end, &e);
     char endTxt[20];
-    snprintf(endTxt, sizeof endTxt, tr("termina %02d:%02d", "ends %02d:%02d", "termina %02d:%02d"), e.tm_hour, e.tm_min);
+    trFmtHHMM(endTxt, sizeof endTxt, tr("termina %02d:%02d", "ends %02d:%02d", "termina %02d:%02d"), e.tm_hour, e.tm_min);
     snprintf_P(st, sizeof st, PSTR("%s%s"), sess, endTxt);
   } else if (sess[0]) {
     sess[strlen(sess) - 3] = 0;  // remove " - " sem hora

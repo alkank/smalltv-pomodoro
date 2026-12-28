@@ -64,7 +64,7 @@ static void focusCard(const UiState &s, int x, int y) {
     textC(cx, y + 30, 5, TEXT, n);
   }
   char g[20];
-  snprintf(g, sizeof g, tr("meta %d", "goal %d", "meta %d"), goal);
+  trFmtD(g, sizeof g, tr("meta %d", "goal %d", "meta %d"), goal);
   textC(cx, y + 76, 1, MUTED, g);
   const int bx = x + 12, bw = w - 24, by = y + 92;
   G->fillRoundRect(bx, by, bw, 8, 4, CARD2);
@@ -72,7 +72,7 @@ static void focusCard(const UiState &s, int x, int y) {
   if (fill > 0) G->fillRoundRect(bx, by, fill < 8 ? 8 : fill, 8, 4, done ? SHORT : WORK);
   if (done) textC(cx, y + 106, 1, SHORT, tr("meta batida!", "goal met!", "¡meta lograda!"));
   else {
-    snprintf(g, sizeof g, tr("faltam %d", "%d to go", "faltan %d"), goal - s.today);
+    trFmtD(g, sizeof g, tr("faltam %d", "%d to go", "faltan %d"), goal - s.today);
     textC(cx, y + 106, 1, MUTED, g);
   }
 }

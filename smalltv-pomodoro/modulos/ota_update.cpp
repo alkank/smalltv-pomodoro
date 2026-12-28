@@ -387,7 +387,7 @@ void startRecovery() {
     if (!hostOk() || !formOk()) { deny(); return; }
     uint8_t lang = cfg.lang;
     defaultSettings();
-    cfg.lang = lang;
+    cfg.lang = lang == LANG_PACK ? 1 : lang;  // o pacote de idioma pode ser a causa das quedas: volta ao inglês
     saveSettings();
     done(F("ok"));
   });
@@ -410,6 +410,7 @@ void startRecovery() {
     if (!hostOk() || !formOk()) { deny(); return; }
     server.send(200, "text/plain", "ok");
     delay(300);
+    langPackClose();
     LittleFS.end();
     bool fmtOk = LittleFS.format();
     for (int i = 0; i < EE_SIZE; i++) EEPROM.write(i, 0);  // inclui a rede anterior (PrevWifi)

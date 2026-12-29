@@ -431,6 +431,11 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   assert.deepStrictEqual(mkFl(0)({ pkg: 'koi' }, inst), ['https://catalog/koi.png', '/face?pkg=koi', null], 'instalado em português');
   assert.deepStrictEqual(mkFl(6)({ pkg: 'casa-luzes', x: 'l1' }, inst), inst, 'miniapp instalado não muda');
   assert(html.indexOf('setLang(panelLg(s))') > html.indexOf(' st=s;at=Date.now();'), 'load: st=s antes do setLang, senão a lista de idiomas mostra o anterior');
+  // idioma 6 sem pacote: reenvia o escolhido neste navegador, uma vez; nunca com um pacote guardado (lpk) nem sem memória
+  const lpc = html.slice(html.indexOf('function lpCheck('), html.indexOf('function langPack('));
+  const manda = (cfg, m, ok = 1) => { const o = []; const f = new Function('LPK', 'localStorage', 'o', 'let lpSent=0;const langPack=(c)=>{lpSent=1;o.push(c)};' + lpc + ';return lpCheck')({ zh: ['v', 'i', 'aa'], ko: ['v', 'i', 'bb'] }, { lpc: m }, o); f({ cfg, fs: { ok } }); f({ cfg, fs: { ok } }); return o.join(); };
+  assert.deepStrictEqual([manda({ lang: 6 }, 'ko'), manda({ lang: 6 }), manda({ lang: 6, lpk: 'ko' }, 'ko'), manda({ lang: 6 }, 'ko', 0), manda({ lang: 1 }, 'ko'), manda({ lang: 6, lp: { c: 'zh', crc: 'aa' } }, 'ko'), manda({ lang: 6, lp: { c: 'zh', crc: 'zz' } })], ['ko', '', '', '', '', '', 'zh']);
+  assert.deepStrictEqual(mkFl(6)({ pkg: 'ed-meu' }, inst), inst, 'mostrador do editor não existe no site');
   // idioma do painel pelo estado do relógio: pacote zh = 6, ko = 7; idioma 6 sem pacote e sem escolha guardada = inglês
   const linha = s => { const i = html.indexOf(s); assert(i >= 0, s); return html.slice(i, html.indexOf('\n', i)); };
   const mkLg = lpc => new Function('LANGS', 'LPK', 'localStorage', linha('function lpCode(') + ';' + linha('function panelLg(') + ';return panelLg')(['pt','en','es','de','ru','fr','zh','ko'], { zh: 1, ko: 1 }, { lpc });

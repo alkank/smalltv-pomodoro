@@ -541,9 +541,11 @@ const LPN={zh:'中文',ko:'한국어'},lpHave=s=>s.cfg.lp?s.cfg.lp.c:s.cfg.lpk||
 function lpRow(s){const c=lpHave(s),r=$('lprow');r.hidden=!c;if(c)r.firstElementChild.textContent=t('Idioma guardado no relógio: {0}',LPN[c]||c)}
 // apaga o pacote; em uso, o relógio e o painel passam antes para o inglês (o relógio protege o arquivo em uso)
 async function lpDel(){const c=st?lpHave(st):'',n=LPN[c]||c,uso=st&&st.cfg.lang==6;if(!confirm(t(uso?'Apagar o idioma {0} do relógio? O painel e a tela passam para o inglês. Dá para baixar de novo quando quiser.':'Apagar o idioma {0} do relógio? Dá para baixar de novo quando quiser.',n)))return false;
- try{if(uso){const s=await save({lang:1});if(!s||!s.cfg||s.cfg.lang==6)throw 0}const x=await post('/api/fsdelete',new URLSearchParams({f:'/lang.pack'})).then(r=>r.text());if(x!='ok'){toast(t(x));return false}
+ try{if(uso){const s=await save({lang:1});if(!s||!s.cfg||s.cfg.lang==6)throw 0}const x=await post('/api/fsdelete',new URLSearchParams({f:'/lang.pack'})).then(r=>r.text());if(x!='ok'){filled=false;load(await fetch('/api/state').then(r=>r.json()));toast(t(x));return false}  // outra aba pode já ter apagado: mostra o estado de agora
   try{delete localStorage.lpc}catch(e){}filled=false;load(await fetch('/api/state').then(r=>r.json()));toast(t('Apagado'));return true}catch(e){toast(t('O relógio não respondeu'));return false}}
-function lpCheck(s){const lp=s.cfg.lp,k=lp&&LPK[lp.c];if(s.cfg.lang==6&&k&&k[2][0]!='_'&&lp.crc!=k[2]&&!lpSent)langPack(lp.c,1)}
+function lpCheck(s){const lp=s.cfg.lp,k=lp&&LPK[lp.c];if(s.cfg.lang==6&&k&&k[2][0]!='_'&&lp.crc!=k[2]&&!lpSent)langPack(lp.c,1);
+ // idioma 6 sem nenhum pacote no relógio (memória formatada, backup restaurado em outro): envia de novo o que este navegador escolheu
+ if(s.cfg.lang==6&&!lp&&!s.cfg.lpk&&s.fs&&s.fs.ok&&!lpSent){let m='';try{m=localStorage.lpc||''}catch(e){}if(LPK[m])langPack(m,1)}}
 function langPack(c,quiet){const k=LPK[c];if(!k)return;lpSent=1;const dev=k[0][0]=='_';if(!quiet)toast(t('Baixando o idioma...'));
  return fetch(dev?'/lang-'+c+'.pack':SITE+'panel/lang-'+c+'-'+k[0]+'.pack',dev?{}:{integrity:k[1]}).then(r=>{if(!r.ok)throw r.status;return r.blob()})
   .then(b=>{const fd=new FormData();fd.append('p',b,'lang.pack');return fetch('/api/lang',{method:'POST',body:fd})}).then(r=>{if(!r.ok)throw r.status;try{localStorage.lpc=c}catch(e){}return save({lang:6})})
@@ -602,7 +604,7 @@ const curKey=s=>s.cfg.theme==200?'p:'+s.cfg.pkg:'t:'+s.cfg.theme;
 const faceSrc=f=>f.src||(f.pkg?'/face?pkg='+encodeURIComponent(f.pkg):SITE+'img/faces/face-'+f.t+'.png');  // embutidos: prévia no site (não ocupa a flash)
 const pvLang=()=>LG>0?LANGS[LG]:'';  // as prévias seguem o idioma do painel
 // instalado da galeria: a imagem do site no idioma do painel vem antes da guardada no relógio, que ficou no idioma do dia da instalação
-const faceLangUrls=(f,u)=>{const pl=pvLang();if(f.pkg&&!f.src&&!f.x){const p=encodeURIComponent(f.pkg)+'.png';return[...(pl?[CATALOG+pl+'/'+p]:[]),CATALOG+p,...u.filter(s=>s!=CATALOG+p)]}if(!pl)return u;if(!f.pkg&&!f.src)return[SITE+'img/faces/'+pl+'/face-'+f.t+'.png',...u];if(f.src&&f.src.startsWith(CATALOG))return[CATALOG+pl+'/'+f.src.slice(CATALOG.length),...u];return u};
+const faceLangUrls=(f,u)=>{const pl=pvLang();if(f.pkg&&!f.src&&!f.x&&!f.pkg.startsWith('ed-')){const p=encodeURIComponent(f.pkg)+'.png';return[...(pl?[CATALOG+pl+'/'+p]:[]),CATALOG+p,...u.filter(s=>s!=CATALOG+p)]}if(!pl)return u;if(!f.pkg&&!f.src)return[SITE+'img/faces/'+pl+'/face-'+f.t+'.png',...u];if(f.src&&f.src.startsWith(CATALOG))return[CATALOG+pl+'/'+f.src.slice(CATALOG.length),...u];return u};
 // sem prévia guardada no relógio: tenta a do site (mesmo id); se não houver, mostra o nome
 // Fila de imagens do relógio: o servidor do ESP8266 atende uma conexão por vez e derruba parte
 // das requisições quando o navegador pede várias de uma vez. Carrega uma por vez e tenta de novo.
@@ -1168,7 +1170,7 @@ function load(s,o){if(!s.cfg){if(st&&s.cv!=null&&s.cv===st.cv)s.cfg=st.cfg;else 
  $('fsinfo').textContent=s.fs.ok?t('{0} usados de {1}',kb(s.fs.used),kb(s.fs.total)):t('Memória de arquivos indisponível');
  $('fsbar').style.width=(s.fs.total?s.fs.used/s.fs.total*100:0)+'%';$('fmt').hidden=!!s.fs.ok;$('mig').classList.toggle('v',!!s.fs.mig);
  document.querySelectorAll('#grid div').forEach(e=>e.classList.toggle('on',e.dataset.n==s.showing));
- sessionRender(s);if(!filled){filled=true;document.querySelectorAll('[data-k]').forEach(e=>{if(document.activeElement===e)return;const v=s.cfg[e.dataset.k];if(v===undefined)return;if(e.type=='checkbox')e.checked=!!v!=e.hasAttribute('data-neg');else e.value=v});if(s.cfg.lang==6)document.querySelector('[data-k=lang]').value='6:'+lpCode(s);actUi(s.cfg.act);rngUi();nbriInfo();aclkInfo()}
+ sessionRender(s);if(!filled){filled=true;document.querySelectorAll('[data-k]').forEach(e=>{if(document.activeElement===e)return;const v=s.cfg[e.dataset.k];if(v===undefined)return;if(e.type=='checkbox')e.checked=!!v!=e.hasAttribute('data-neg');else e.value=v});if(s.cfg.lang==6)document.querySelector('[data-k=lang]').value=panelLg(s)==1?'1':'6:'+lpCode(s);actUi(s.cfg.act);rngUi();nbriInfo();aclkInfo()}
  draw()}
 // anel do painel sendo desenhado em ms; com wait, só termina com o aviso do relógio (ou em 4 s, se ele não vier)
 function ringDraw(ms,rem,wait){holding=true;holdRem=rem;const r=document.querySelector('.ring');r.style.setProperty('--pd',ms+'ms');

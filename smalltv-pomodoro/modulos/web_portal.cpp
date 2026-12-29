@@ -393,6 +393,8 @@ static uint32_t cfgVersion() {
   fnvMix(h, &wifiDowngrades, sizeof wifiDowngrades);
   fnvMix(h, &timeGuard.undone, sizeof timeGuard.undone);
   fnvMix(h, &timeGuard.confirmed, sizeof timeGuard.confirmed);
+  const uint32_t lpCrc = langPackCrc();  // trocar chinês por coreano, ou formatar, não muda a Settings
+  fnvMix(h, &lpCrc, sizeof lpCrc);
   return h;
 }
 

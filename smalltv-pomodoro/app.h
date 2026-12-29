@@ -349,11 +349,6 @@ void setLcdView(bool lcd);
 void briFade();
 bool backlightOff();
 void tftWake();
-void cpuSetMhz(uint8_t m);
-struct CpuBoost {
-  CpuBoost() { cpuSetMhz(160); }
-  ~CpuBoost() { if (!inAlbum) cpuSetMhz(80); }
-};
 void updateBrightness(bool force = false);
 void startPhase(Phase p, bool run);
 void tickPomodoro();

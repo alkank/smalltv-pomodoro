@@ -251,7 +251,6 @@ void setupUpdate() {
       if (!authOk() || !ota.authOk) return askLogin();
       if (!ota.err.length() && !ota.finished) OTA_ERR("envio incompleto", "incomplete upload", "envío incompleto");
       if (ota.err.length()) {
-        if (!inAlbum) cpuSetMhz(80);
         if (ota.begun) otaFailScreen();
         server.send(400, "text/plain", "Update error: " + ota.err);
         return;
@@ -271,7 +270,6 @@ void setupUpdate() {
         }
         else {
           eboot_command_clear();  // nenhum comando de um envio anterior (ou de outra parte do mesmo POST) vale para este
-          cpuSetMhz(160);
           settingsFlush(true);
           diagBlkSample();  // minblk: o maior bloco antes de o OTA soltar o álbum e o pacote
           uiOffscreenRelease();
@@ -320,7 +318,6 @@ void setupUpdate() {
       }
       if (up.status == UPLOAD_FILE_END || up.status == UPLOAD_FILE_ABORTED) {
         otaSigFree();
-        if (ota.err.length() && !inAlbum) cpuSetMhz(80);
       }
       if (ota.begun && ota.err.length()) otaFailScreen();
       yield();

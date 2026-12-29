@@ -33,21 +33,6 @@
 #include "modulos/wifi_manager.cpp"
 #include "modulos/web_portal.cpp"
 
-#ifdef ESP8266
-extern "C" {
-#include <user_interface.h>
-}
-static uint8_t cpuMhz = 160;
-void cpuSetMhz(uint8_t m) {
-  if (cpuMhz != m) {
-    system_update_cpu_freq(m);
-    cpuMhz = m;
-  }
-}
-#else
-void cpuSetMhz(uint8_t) {}
-#endif
-
 static bool tftAsleep = false;
 static uint32_t tftSleepAt = 0;
 
@@ -331,7 +316,6 @@ struct DrawProbe {
 };
 
 static void renderClock() {
-  CpuBoost cpu;
   packEnsureLoaded();  // o álbum ou o OTA podem ter tirado o pacote da RAM (modulos/album.cpp)
   DrawProbe probe;
   UiState s = makeState();
@@ -364,7 +348,6 @@ static bool pomoShown = false;
 uint16_t pomoDrawMs = 0;
 
 static void renderPomodoro() {
-  CpuBoost cpu;
   DrawProbe probe;
   uint32_t t0 = millis();
   uint16_t seq = phaseSeq;  // a fase que este desenho mostra (o comando pode chegar durante o desenho)
@@ -377,7 +360,6 @@ static void renderPomodoro() {
 }
 
 static void renderNotify() {
-  CpuBoost cpu;
   uiRenderNotify(makeState(), notifyMessage());
 }
 
@@ -499,7 +481,6 @@ void setup() {
   mdnsStart();
   bootConnectedScreen();
   bootHoldUntil = (millis() + 3000) | 1;  // o endereço fica na tela por 3 s, mas o resto já roda (ver loop)
-  cpuSetMhz(80);
 }
 
 static uint32_t lastRender = 0, lastBriCheck = 0;
@@ -574,7 +555,6 @@ void loop() {
     if ((int32_t)(now - vcomTestUntil) < 0) {
       if (vcomDraw) {
         if (inAlbum) stopAlbum();
-        CpuBoost cpu;
         uiVcomTest(vcomTest, vcomDraw == 2);
         vcomDraw = 0;
       }
@@ -589,7 +569,6 @@ void loop() {
   if (colorTestRequested) {
     colorTestRequested = false;
     if (inAlbum) stopAlbum();
-    CpuBoost cpu;
     uiColorTest();
     colorTestUntil = now + 10000;
   }
@@ -612,12 +591,9 @@ void loop() {
     if (inAlbum) stopAlbum();
   } else if (phase == IDLE) {
     scheduleView();
-    if (inAlbum) cpuSetMhz(160);
     albumLoop();  // quadros de GIF precisam rodar fora do limite de 100 ms
-    if (!inAlbum) cpuSetMhz(80);
   } else if (inAlbum) {
     stopAlbum();
-    cpuSetMhz(80);
     viewUntil = 0;
   }
 

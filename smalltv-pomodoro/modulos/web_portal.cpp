@@ -19,7 +19,7 @@ static void webFastClient() {
 static void webStreamFile(File &f, PGM_P ct, bool gzip = false) {
   WiFiClient cli = server.client();
   cli.setNoDelay(false);
-  cli.setTimeout(1500);
+  cli.setTimeout(5000);
   size_t rem = f.size();
   if (gzip) server.sendHeader(F("Content-Encoding"), F("gzip"));
   server.setContentLength(rem);
@@ -38,7 +38,7 @@ static void webStreamFile(File &f, PGM_P ct, bool gzip = false) {
       if (w) {
         off += w;
         t0 = millis();
-      } else if (millis() - t0 > 1500) break;
+      } else if (millis() - t0 > 5000) break;
       else delay(1);
     }
     if (off < n) break;
@@ -134,7 +134,6 @@ static void sessoesJsonLinha(const SessaoLinha *s, void *contexto) {
 // montagem/leitura nunca se disfarça de lista ainda não configurada.
 static bool sendSessoes() {
 #ifdef ESP8266
-  CpuBoost cpu;
   webFastClient();
 #endif
   server.sendHeader("Cache-Control", F("no-store"));
@@ -377,7 +376,6 @@ static uint32_t cfgVersion() {
 static void sendState() {
   if (!readOk()) return;
 #ifdef ESP8266
-  CpuBoost cpu;
 #endif
   const bool withCfg = server.method() != HTTP_GET || server.arg("cfg") != "0";
   struct tm t;
@@ -586,7 +584,6 @@ static uint8_t argRange(const __FlashStringHelper *name, uint8_t cur, int lo, in
 static void sendFiles() {
   if (!readOk()) return;
 #ifdef ESP8266
-  CpuBoost cpu;
 #endif
   String j;
   j.reserve(704);
@@ -684,7 +681,6 @@ static void handleLangUpload() {
 static void sendPanel() {
   if (!readOk()) return;  // com senha, o navegador pede o login já ao abrir o painel
 #ifdef ESP8266
-  CpuBoost cpu;
 #endif
   secHeaders();
   server.sendHeader("Cache-Control", "no-cache");  // depois de atualizar o firmware, o navegador busca o painel novo
@@ -866,7 +862,6 @@ void setupWeb() {
   server.on(F("/api/faces"), HTTP_GET, [] {
     if (!readOk()) return;
 #ifdef ESP8266
-    CpuBoost cpu;
 #endif
     String j;
     j.reserve(704);
@@ -933,7 +928,6 @@ void setupWeb() {
   server.on("/face", HTTP_GET, [] {
     if (!readOk()) return;
 #ifdef ESP8266
-    CpuBoost cpu;
 #endif
     if (server.hasArg("pkg")) {  // prévia de pacote instalado (/faces/<id>.png, se veio junto)
       const String &id = server.arg("pkg");
@@ -1471,7 +1465,6 @@ void setupWeb() {
   server.on("/fs", HTTP_GET, [] {
     if (!readOk()) return;
 #ifdef ESP8266
-    CpuBoost cpu;
 #endif
     const String &f = server.arg("f");
     File file;

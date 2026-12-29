@@ -1370,33 +1370,6 @@ static void ringDot(int deg, uint16_t c) {
   G->fillCircle(AX + cosf(a) * 110, AY + sinf(a) * 110, 6, c);
 }
 
-// Trilho completo do anel (r = 104..116) por varredura de linhas inteira: sem sinf/cosf e sem overdraw.
-static void ringTrack(uint16_t c) {
-  const int rOut = 116, rIn = 104;
-  const int rOut2 = rOut * rOut, rIn2 = rIn * rIn;
-  int xo = rOut, xi = rIn;
-  for (int dy = 0; dy <= rOut; dy++) {
-    int dy2 = dy * dy;
-    while (xo > 0 && xo * xo + dy2 > rOut2) xo--;
-    if (dy >= rIn) {
-      int w = 2 * xo + 1;
-      G->drawFastHLine(AX - xo, AY - dy, w, c);
-      if (dy) G->drawFastHLine(AX - xo, AY + dy, w, c);
-    } else {
-      while (xi > 0 && xi * xi + dy2 >= rIn2) xi--;
-      int w = xo - xi;
-      if (w > 0) {
-        G->drawFastHLine(AX - xo, AY - dy, w, c);
-        G->drawFastHLine(AX + xi + 1, AY - dy, w, c);
-        if (dy) {
-          G->drawFastHLine(AX - xo, AY + dy, w, c);
-          G->drawFastHLine(AX + xi + 1, AY + dy, w, c);
-        }
-      }
-    }
-  }
-}
-
 void uiRenderPomodoro(const UiState &s) {
   TimeLayout pomo;
   memcpy_P(&pomo, &TL_POMO, sizeof pomo);
@@ -1406,7 +1379,7 @@ void uiRenderPomodoro(const UiState &s) {
   // anel: trilho apagado + progresso na cor da fase, desenhado só no trecho novo (totalMs <= 99 min cabe em 32 bits x 360)
   int target = (s.totalMs && s.remainingMs < s.totalMs) ? (int)((uint32_t)(s.totalMs - s.remainingMs) * 360u / s.totalMs) : 0;
   if (full || target < lastRing) {
-    ringTrack(DIM);
+    for (int d = 0; d < 360; d += 1) ringDot(d, DIM);
     lastRing = 0;
     ringDot(0, col);
   }

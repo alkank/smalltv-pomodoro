@@ -99,6 +99,7 @@ g++ -std=c++17 -O2 -pthread -fsanitize=undefined,float-cast-overflow -fno-saniti
 "$T/trig"
 g++ -m32 -std=c++17 -fsanitize=address,undefined -g -w rodizio_test.cpp -o "$T/rodizio"
 "$T/rodizio"
+[ -n "${GEN:-}" ] || node alexa_json_test.cjs  # resposta da Alexa inteira e em JSON válido
 [ -n "${GEN:-}" ] || node ip_cache_test.cjs  # makeState sem toString() do IP a cada desenho
 [ -n "${GEN:-}" ] || node wifi_flash_test.cjs  # persistent do Wi-Fi só nas gravações de propósito (sem gravar a flash a cada ciclo)
 [ -n "${GEN:-}" ] || node faceinstall_test.cjs  # instalar mostrador por cima de outro: sem remove antes do rename

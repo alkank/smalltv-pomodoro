@@ -106,6 +106,7 @@ static uint32_t alexaSeen = 0; static uint8_t alexaLast = 0, alexaMin = 25; stru
 static uint32_t previewUntil = 0; static bool previewActive() { return false; } static char lanName[32] = "escritorio", netName[32] = "smalltv";
 static uint16_t pomoDrawMs = 120, phaseSeq = 2, shownSeq = 2;
 static bool langPackOn() { return worstValues; } static const char *langPackCode() { return "zh-x"; } static uint32_t langPackCrc() { return 0xFFFFFFFFu; }
+static bool packGuardado = false; static bool langPackStored(char *c) { strcpy(c, packGuardado ? "ko" : ""); return packGuardado; }
 static void diagHeap(uint32_t &heap, uint32_t &blk, uint8_t &frag) { heap = 30000; blk = 17000; frag = 12; }
 static void diagJson(String &j, uint8_t) {
   j += worstValues
@@ -130,6 +131,7 @@ int main() {
   CHECK(jsonShape(full) && jsonShape(lean)); CHECK(has(full, "cfg") && has(full, "rot")); CHECK(!has(lean, "cfg") && !has(lean, "rot"));
   CHECK(has(full, "cv") && has(lean, "cv") && number(full, "cv") == number(lean, "cv")); CHECK(has(post, "cfg"));
   const uint32_t base = cfgVersion();
+  CHECK(!has(full, "lpk")); packGuardado = true; { const std::string g = response(false); CHECK(jsonShape(g) && g.find("\\"lpk\\":\\"ko\\"") != std::string::npos && !has(g, "lp")); } packGuardado = false;  // idioma guardado e fora de uso: o painel oferece apagar
   auto changes = [&](auto f) { Settings old = cfg; String oldRot = rotList, oldRotT = rotTimes; uint16_t oldWifi = wifiDowngrades; TimeGuard oldTime = timeGuard; f(); uint32_t v = cfgVersion(); cfg = old; rotList = oldRot; rotTimes = oldRotT; wifiDowngrades = oldWifi; timeGuard = oldTime; return v != base; };
   CHECK(changes([&]{ cfg.theme++; })); CHECK(changes([&]{ strcpy(cfg.facePkg, "outro"); })); CHECK(changes([&]{ cfg.vcom++; })); CHECK(changes([&]{ cfg.brightness++; }));
   CHECK(changes([&]{ rotList += ",t:2"; })); CHECK(changes([&]{ rotTimes += ",t:1=30"; }));  /* o /rotime.txt não está na Settings: precisa entrar no cv, senão o painel não percebe */ CHECK(changes([&]{ wifiDowngrades++; })); CHECK(changes([&]{ timeGuard.undone++; })); CHECK(changes([&]{ timeGuard.confirmed = false; }));

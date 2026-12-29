@@ -9,8 +9,18 @@ const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
   const de = JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n-de.json'), 'utf8'));
   const ru = JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n-ru.json'), 'utf8'));
   const fr = JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n-fr.json'), 'utf8'));
+  const zh = JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n-zh.json'), 'utf8'));
+  const ko = JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n-ko.json'), 'utf8'));
+  // cartões da galeria e da loja: todo id tem nome e descrição em todos os idiomas, e nenhum id sobra
+  const ids = [...JSON.parse(fs.readFileSync(path.join(__dirname, '../faces/catalog.json'), 'utf8')).faces, ...JSON.parse(fs.readFileSync(path.join(__dirname, '../docs/exemplos/index.json'), 'utf8')).apps].map(e => e.id).sort();
+  for (const [lang, c] of [['en', base.cat[0]], ['es', base.cat[1]], ['de', de.cat], ['ru', ru.cat], ['fr', fr.cat], ['zh', zh.cat], ['ko', ko.cat]]) {
+    assert.deepStrictEqual(Object.keys(c).filter(k => !ids.includes(k)), [], lang + ': cartão traduzido que não existe na galeria nem na loja');
+    const semCartao = ids.filter(k => !c[k]);
+    if (semCartao.length) console.log('AVISO ' + lang + ': cartão sem tradução (cai no nome do catálogo): ' + semCartao.join(', '));
+    for (const k in c) assert(c[k].length == 2 && c[k].every(x => typeof x == 'string' && x.trim() && !/[<>`]/.test(x)), lang + ': cartão ' + k + ' precisa ser [nome, descrição]');
+  }
   const keys = Object.keys(base.dict).sort(), params = s => (String(s).match(/\{\d+\}/g) || []).sort();
-  for (const [lang, d] of [['de', de], ['ru', ru], ['fr', fr]]) {
+  for (const [lang, d] of [['de', de], ['ru', ru], ['fr', fr], ['zh', zh], ['ko', ko]]) {
     // chave órfã reprova; chave que falta só avisa (o painel cai em inglês), para não travar PRs que acrescentam textos
     const orfas = Object.keys(d.dict).filter(k => !(k in base.dict));
     assert.deepStrictEqual(orfas, [], lang + ': chaves que não existem no dicionário base');
@@ -41,7 +51,7 @@ const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
   assert.strictEqual(mk(2, B, [0, 0, 0, {}, {}])('Só'), 'Solo');
   // share e editor só têm pt/en/es: o painel limita o idioma que passa para eles
   assert(html.includes('shareCard({spr,SPR,t,LG:LG<3?LG:1,') && html.includes("lang:LG<3?LANGS[LG]:'en'"), 'share/editor precisam de LG limitado a pt/en/es');
-  console.log('painel: dicionários alemão, russo e francês completos, com parâmetros e mostradores válidos; t() cai em inglês');
+  console.log('painel: dicionários alemão, russo, francês, chinês e coreano e cartões da galeria completos, com parâmetros e mostradores válidos; t() cai em inglês');
 }
 
 // Cidade do clima: translitera nomes para o formato ASCII do firmware e nunca grava nome vazio.
@@ -272,7 +282,7 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   assert(loja.length >= 3, 'loja vazia');
   for (const e of loja) for (const k of ['id', 'name', 'file', 'preview', 'fw', 'fields', 'doc']) assert(e[k], 'loja: ' + e.id + ' sem ' + k);
   for (const e of loja.filter(e => e.group === 'ia')) assert(e.credit && /MIT/.test(e.credit) && /marca/.test(e.credit), 'loja: ' + e.id + ' sem crédito MIT e aviso de marca');
-  const extra = ['de', 'ru', 'fr'].map(l => JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n-' + l + '.json'), 'utf8')).dict);
+  const extra = ['de', 'ru', 'fr', 'zh', 'ko'].map(l => JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n-' + l + '.json'), 'utf8')).dict);
   for (const k of ['Miniapp na tela', 'Último miniapp na tela', 'Fora da tela agora', 'Nenhum miniapp ainda', 'Instale um dos exemplos com um toque.', 'Rodízio', 'Instalados',
     'Loja de miniapps', 'Como configurar no PC', 'Mais miniapps', 'Com dados', 'Sem dados', 'Nenhum miniapp neste filtro.', 'Para criar o seu:', 'guia de design dos miniapps', 'receitas dos exemplos',
     'Miniapps no rodízio: {0}. O rodízio é o mesmo dos mostradores.', 'Nenhum miniapp no rodízio. Toque num miniapp e escolha "Incluir no rodízio".'])
@@ -409,12 +419,22 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   assert(bf.includes("si.src=SITE+'miniapps/'+encodeURIComponent(id)+'-estados.png'"), 'endereço da tira de estados');
   const apf = html.slice(html.indexOf("$('pkf').onchange=$('apf').onchange="), html.indexOf('// o pacote pede uma versão mínima'));
   assert(apf.indexOf("CATALOG+id+'.png'") < apf.indexOf("SITE+'miniapps/'+id+'.png'"), 'instalação só com JSON: catálogo antes da capa do miniapp');
-  const pvSrc = html.match(/const pvLang=([^\n]+);/)[1], flSrc = html.match(/const faceLangUrls=([^\n]+);/)[1];
-  const mkFl = (LG, st, lpCode) => new Function('LG', 'LANGS', 'st', 'lpCode', 'SITE', 'CATALOG', 'const pvLang=' + pvSrc + ';const faceLangUrls=' + flSrc + ';return faceLangUrls')(LG, ['pt','en','es','de','ru','fr'], st, lpCode, 'https://site/', 'https://catalog/');
-  assert.deepStrictEqual(mkFl(0, null, null)({ t: 3 }, ['https://site/img/faces/face-3.png', null]), ['https://site/img/faces/face-3.png', null], 'pt mantém a URL padrão');
-  assert.deepStrictEqual(mkFl(1, null, null)({ t: 3 }, ['https://site/img/faces/face-3.png', null]), ['https://site/img/faces/en/face-3.png', 'https://site/img/faces/face-3.png', null], 'en tenta prévia traduzida antes do fallback');
-  assert.deepStrictEqual(mkFl(1, null, null)({ src: 'https://catalog/koi.png' }, ['https://catalog/koi.png', null]), ['https://catalog/en/koi.png', 'https://catalog/koi.png', null], 'galeria tenta pasta do idioma antes do fallback');
-  assert.deepStrictEqual(mkFl(1, { cfg: { lang: 6 } }, () => 'ko')({ t: 3 }, ['https://site/img/faces/face-3.png', null]), ['https://site/img/faces/ko/face-3.png', 'https://site/img/faces/face-3.png', null], 'lang 6 usa código do pacote');
+  const pvSrc = html.match(/const pvLang=(.+?);  \/\//)[1], flSrc = html.match(/const faceLangUrls=([^\n]+);/)[1];
+  const mkFl = LG => new Function('LG', 'LANGS', 'SITE', 'CATALOG', 'const pvLang=' + pvSrc + ';const faceLangUrls=' + flSrc + ';return faceLangUrls')(LG, ['pt','en','es','de','ru','fr','zh','ko'], 'https://site/', 'https://catalog/');
+  assert.deepStrictEqual(mkFl(0)({ t: 3 }, ['https://site/img/faces/face-3.png', null]), ['https://site/img/faces/face-3.png', null], 'pt mantém a URL padrão');
+  assert.deepStrictEqual(mkFl(1)({ t: 3 }, ['https://site/img/faces/face-3.png', null]), ['https://site/img/faces/en/face-3.png', 'https://site/img/faces/face-3.png', null], 'en tenta prévia traduzida antes do fallback');
+  assert.deepStrictEqual(mkFl(1)({ src: 'https://catalog/koi.png' }, ['https://catalog/koi.png', null]), ['https://catalog/en/koi.png', 'https://catalog/koi.png', null], 'galeria tenta pasta do idioma antes do fallback');
+  assert.deepStrictEqual(mkFl(7)({ t: 3 }, ['https://site/img/faces/face-3.png', null]), ['https://site/img/faces/ko/face-3.png', 'https://site/img/faces/face-3.png', null], 'coreano usa a pasta ko');
+  // instalado: a imagem do site no idioma do painel vem antes da guardada no relógio; miniapp continua como estava
+  const inst = ['/face?pkg=koi', 'https://catalog/koi.png', null];
+  assert.deepStrictEqual(mkFl(6)({ pkg: 'koi' }, inst), ['https://catalog/zh/koi.png', 'https://catalog/koi.png', '/face?pkg=koi', null], 'instalado em chinês');
+  assert.deepStrictEqual(mkFl(0)({ pkg: 'koi' }, inst), ['https://catalog/koi.png', '/face?pkg=koi', null], 'instalado em português');
+  assert.deepStrictEqual(mkFl(6)({ pkg: 'casa-luzes', x: 'l1' }, inst), inst, 'miniapp instalado não muda');
+  assert(html.indexOf('setLang(panelLg(s))') > html.indexOf(' st=s;at=Date.now();'), 'load: st=s antes do setLang, senão a lista de idiomas mostra o anterior');
+  // idioma do painel pelo estado do relógio: pacote zh = 6, ko = 7; idioma 6 sem pacote e sem escolha guardada = inglês
+  const linha = s => { const i = html.indexOf(s); assert(i >= 0, s); return html.slice(i, html.indexOf('\n', i)); };
+  const mkLg = lpc => new Function('LANGS', 'LPK', 'localStorage', linha('function lpCode(') + ';' + linha('function panelLg(') + ';return panelLg')(['pt','en','es','de','ru','fr','zh','ko'], { zh: 1, ko: 1 }, { lpc });
+  assert.deepStrictEqual([mkLg()({ cfg: { lang: 6, lp: { c: 'zh' } } }), mkLg('zh')({ cfg: { lang: 6, lp: { c: 'ko' } } }), mkLg('ko')({ cfg: { lang: 6 } }), mkLg()({ cfg: { lang: 6 } }), mkLg('ko')({ cfg: { lang: 4 } }), mkLg()({ cfg: { lang: 0 } })], [6, 7, 7, 1, 4, 0]);
   const dict = JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n.json'), 'utf8')).dict;
   assert.deepStrictEqual(dict['Lê'], ['Reads', 'Lee']);
   console.log('painel: miniapp reserva capa no site antes do catálogo, mostrador comum não; tira some no erro e "Lê" está traduzido');

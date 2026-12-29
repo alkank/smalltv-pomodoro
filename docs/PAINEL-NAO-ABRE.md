@@ -1,4 +1,4 @@
-> 🇺🇸 **In English:** if the panel shows *"Could not download the panel from the website"* with *"Painel invalido"* below it, the browser did download the panel but the clock could not store it. After trying other firmwares this means the clock's file storage is unreadable, damaged or full. Open `http://CLOCK-IP/api/state` and look at `"fs":`. If `"ok":0`, or `used` is larger than or close to `total`, format the storage with `curl -X POST -H "X-SmallTV: 1" http://CLOCK-IP/api/format` (add `-u admin:PASSWORD` if the panel has a password). With `"ok":1`, first save your focus history from `http://CLOCK-IP/api/stats`. Details below, in Portuguese. Applies to versions up to 1.27.
+> 🇺🇸 **In English:** if the panel shows *"Could not download the panel from the website"* with *"Painel invalido"* below it, the browser did download the panel but the clock could not store it. After trying other firmwares this means the clock's file storage is unreadable, damaged or full. Open `http://CLOCK-IP/api/state` and look at `"fs":`. If `"ok":0`, or `used` is larger than or close to `total`, format the storage with `curl -X POST -H "X-SmallTV: 1" http://CLOCK-IP/api/format` (add `-u admin:PASSWORD` if the panel has a password). With `"ok":1`, first save your focus history from `http://CLOCK-IP/api/stats`. From 1.28.1 on, when the storage does not open, the error page itself has a "Format storage" button. Details below, in Portuguese.
 
 # O painel não abre: "Não deu para baixar o painel do site"
 
@@ -22,7 +22,7 @@ Ao voltar para o SmallTV Pomodoro, essa área pode estar:
 - **corrompida:** ela abre, mas com números sem sentido;
 - **cheia:** não sobra espaço para o painel.
 
-Nas versões até a 1.27, o relógio não formata essa área sozinho, para não apagar arquivos por engano. E o botão para formatar fica dentro do painel, que é justamente o que não carrega. A saída é um comando, explicado abaixo.
+O relógio não formata essa área sozinho, para não apagar arquivos por engano (a exceção é a 1.28.0, uma versão de teste). Até a 1.28.0, o botão para formatar fica dentro do painel, que é justamente o que não carrega, e a saída é um comando. A partir da 1.28.1, o botão aparece na própria tela de erro.
 
 O **Apagar todos os dados pessoais** do modo de recuperação não resolve: quando a memória de arquivos não abre, ele limpa os ajustes e o Wi-Fi, mas não formata essa área.
 
@@ -46,6 +46,8 @@ Abra no navegador `http://IP-DO-RELOGIO/api/state` (troque pelo IP do seu relóg
 Se apareceu `"ok":1`, o histórico ainda está lá e a formatação vai apagá-lo. Antes de formatar, abra `http://IP-DO-RELOGIO/api/stats` no navegador e salve a página (Ctrl+S ou Cmd+S) como `historico.json`.
 
 ## 3. Formate a memória de arquivos
+
+**A partir da 1.28.1:** quando a memória não abre, a própria tela de erro mostra o botão **Formatar memória**. O relógio nunca formata sozinho nesse caso. Toque no botão, confirme e espere o relógio reiniciar. Se o botão não aparecer (versão mais antiga, ou memória que abre mas está cheia ou corrompida), use um dos comandos abaixo.
 
 **Pelo navegador** (mais rápido, direto na página do erro):
 

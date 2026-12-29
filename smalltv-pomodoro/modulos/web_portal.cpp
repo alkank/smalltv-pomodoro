@@ -533,6 +533,13 @@ static void sendState() {
         char lp[40];
         snprintf_P(lp, sizeof lp, PSTR(",\"lp\":{\"c\":\"%s\",\"crc\":\"%08x\"}"), langPackCode(), (unsigned)langPackCrc());
         j += lp;
+      } else if (fsOk) {  // guardado e fora de uso: o painel mostra o botão de apagar
+        char lk[5];
+        if (langPackStored(lk)) {
+          j += F(",\"lpk\":\"");
+          j += lk;
+          j += '"';
+        }
       }
     }
     j += F(",\"rot\":\"");

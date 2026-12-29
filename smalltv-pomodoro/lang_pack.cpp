@@ -82,6 +82,23 @@ void langPackClose() {
   lp = nullptr;
 }
 
+bool langPackStored(char code[5]) {
+  LpFile f;
+  uint32_t size = 0;
+  uint8_t b[12];
+  code[0] = 0;
+  if (!lpFOpen(f, false, size)) return false;
+  if (lpFRead(f, 0, b, sizeof b) && !memcmp(b, "LNG1", 4)) {
+    memcpy(code, b + 8, 4);
+    code[4] = 0;
+    for (uint8_t i = 0; code[i]; i++)
+      if ((code[i] < 'a' || code[i] > 'z') && code[i] != '-') code[0] = 0;  // vai para o JSON do painel
+  }
+  lpFClose(f);
+  if (!code[0]) strcpy(code, "?");  // arquivo estragado também precisa aparecer, para poder ser apagado
+  return true;
+}
+
 bool langPackOn() { return lp != nullptr; }
 
 bool langPackText(uint32_t hash, char *dst, size_t n) {

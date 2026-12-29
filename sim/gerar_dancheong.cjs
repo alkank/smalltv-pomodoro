@@ -75,7 +75,7 @@ const pack = {
     { type: 'text', x: 20, y: 46, font: 'pixel', size: 2, color: '#e8b84a', text: '{WD}' },
     { type: 'text', x: 220, y: 46, font: 'pixel', size: 2, align: 'right', color: '#efe6d2', text: '{MO}.{DD}' },
     { type: 'sprite', sprite: 'grou', x: 92, y: 38, size: 2 },
-    { type: 'text', x: 120, y: 76, font: 'outfit', size: 60, align: 'center', color: '#efe6d2', text: '{HH}:{MM}' },
+    { type: 'text', x: 120, y: 78, font: 'outfit', size: 56, align: 'center', color: '#efe6d2', text: '{HH}:{MM}' },
     { type: 'rect', x: 20, y: 148, w: 200, h: 2, color: '#2f8f83' },
     { type: 'mascot', x: 20, y: 160, size: 2, mood: 'auto' },
     { type: 'text', x: 58, y: 166, font: 'pixel', size: 3, color: '#efe6d2', text: '{FOCOS}' },

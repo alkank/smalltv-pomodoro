@@ -18,7 +18,7 @@ H(0, 79, 53, 'k'); for (let x = 1; x < 80; x += 3) P(x, 53, 'b');
 // primeiro plano
 c.floor(74, 'g');
 for (let x = 0; x < 80; x++) { const t = Math.round(x > 44 ? 72 - 4 * Math.sin(Math.min(1, (x - 44) / 26) * Math.PI / 2) : 72 - 2 * Math.max(0, 1 - x / 16)); for (let y = t; y <= 74; y++) P(x, y, y === t ? (x % 6 < 4 ? 'L' : 'l') : y === t + 1 ? 'l' : y === t + 2 ? 'G' : 'g'); }
-for (let i = 0; i < 14; i++) { const x = rnd() * 78 | 0, y = 76 + (rnd() * 4 | 0); if (x > 20 && x < 60) continue; P(x, y, 'G'); P(x + 1, y - 1, 'l'); P(x + 2, y, 'G'); }
+for (let i = 0; i < 14; i++) { const x = rnd() * 78 | 0, y = 76 + (rnd() * 4 | 0); if (x > 16 && x < 62) continue; P(x, y, 'G'); P(x + 1, y - 1, 'l'); P(x + 2, y, 'G'); }
 for (const [x, y, k] of [[52, 72, 'w'], [74, 73, 'w'], [8, 74, 'y'], [13, 75, 'w']]) { P(x, y, k); P(x, y + 1, 'l'); }
 pinho(c, 76, 69, 15, -1, ['g', 'G', 'L']); pinho(c, 3, 71, 17, 1, ['g', 'G', 'L']);
 obj(c, o => cola(o.P, 58, 58, gatoCores));

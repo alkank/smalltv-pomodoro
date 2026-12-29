@@ -46,6 +46,6 @@ anim(c, 'pingo', 7, 2, 5, 4, { a: '#a9c4ee', b: '#5f7fb8' }, (Pp, f) => { if (f 
 anim(c, 'vapor', 6, 7, 6, 3, { a: '#c4d2ee', b: '#6f86b4' }, (Pp, f) => { for (let k = 0; k < 3; k++) { const i = (f + k * 2) % 6, y = 6 - i * 1.1, x = 2.5 + Math.sin(i * 1.1 + k) * 1.4; Pp(x, y, i > 3 ? 'b' : 'a'); if (i > 1) Pp(x + 1, y, 'b'); } });
 const sp = (sprite, x, y) => ({ type: 'sprite', sprite, size: 3, x: x * 3, y: y * 3 });
 const L = [...backLayers(c), ...tiles, sp('chuva', 0, 31), sp('chuva', 57, 32), sp('chuva', 2, 46), sp('chuva', 57, 47), sp('chuva', 69, 52), sp('chuva', 37, 50), sp('chuva', 14, 55), sp('pingo', 33, 70), sp('pingo', 4, 70), sp('pingo', 59, 71),
-  ...clock({ x: 120, y: 14, color: '#fbeedb', shadow: '#060a1a' }), text(120, 74, '#a9bfe6', DATE), text(120, 223, '#f0b878', FOCOS)];
+  ...clock({ x: 120, y: 14, color: '#fbeedb', shadow: '#060a1a' }), text(120, 72, '#a9bfe6', DATE), text(120, 223, '#f0b878', FOCOS)];
 delete c.sprites.vapor;
 write(c, { id: 'cafeteria', name: 'Cafeteria na chuva', name_en: 'Rainy café', name_es: 'Cafetería bajo la lluvia', author: 'davicorrea0', desc: 'Uma cafeteria acesa numa noite de chuva, com o gato olhando pela vitrine', desc_en: 'A glowing café on a rainy night, with the cat looking out of the window', desc_es: 'Una cafetería encendida en una noche de lluvia, con el gato mirando por la vitrina', bg: c.bands[0][1] }, L, saida('cafeteria'));

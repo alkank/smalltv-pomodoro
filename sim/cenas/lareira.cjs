@@ -50,5 +50,5 @@ anim(c, 'luzes', x1 - x0 + 1, y1 - y0 + 1, 4, 1, { A: '#ffe08a', a: '#c98f3a', B
 anim(c, 'vela', 2, 3, 3, 3, { a: '#fff3b8', b: '#f08a3c' }, (Pp, f) => { Pp(f === 1 ? 1 : 0, 0, 'b'); Pp(0, 1, 'a'); Pp(1, 1, 'b'); Pp(0, 2, 'b'); });
 const sp = (sprite, x, y) => ({ type: 'sprite', sprite, size: 3, x: x * 3, y: y * 3 });
 const L = [{ type: 'rect', x: 0, y: 198, w: 240, h: 42, color: c.PAL.B }, ...tiles, sp('fogo', 15, 51), sp('luzes', x0, y0), sp('vela', 7, 32), sp('vela', 34, 32),
-  ...clock({ x: 120, y: 14, color: '#fdf0d8', shadow: '#071518' }), text(120, 74, '#9fcab4', DATE), text(120, 222, '#f0c896', FOCOS)];
+  ...clock({ x: 120, y: 14, color: '#fdf0d8', shadow: '#071518' }), text(120, 72, '#9fcab4', DATE), text(120, 223, '#f0c896', FOCOS)];
 write(c, { id: 'lareira', name: 'Lareira de Natal', name_en: 'Christmas fireplace', name_es: 'Chimenea de Navidad', author: 'davicorrea0', desc: 'A noite de Natal dentro de casa: lareira acesa, meias, árvore com luzes e o gato dormindo no tapete', desc_en: 'Christmas Eve indoors: a lit fireplace, stockings, a glowing tree and the cat asleep on the rug', desc_es: 'La Nochebuena en casa: chimenea encendida, calcetines, árbol con luces y el gato dormido en la alfombra', bg: '#173a40' }, L, saida('lareira'));

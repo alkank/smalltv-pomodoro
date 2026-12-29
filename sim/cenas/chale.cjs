@@ -62,7 +62,7 @@ const L = [{ type: 'rect', x: 0, y: 207, w: 240, h: 33, color: c.PAL.B },
   sp('nuvem', 26, 35, '!'), sp('nuvem', 27, 35, 'rain'), sp('nuvem', 25, 36, 'snow'), px(20, 35, 2, 5, '#ffe06a', 'storm'), px(18, 39, 2, 5, '#ffe06a', 'storm'),
   sp('chuva', 13, 36, 'rain'), sp('chuva', 28, 43, 'rain'), sp('neve', 14, 38, 'snow'), sp('neve', 29, 45, 'snow'), ...[[43, 2], [51, 3]].map(([y, h]) => faixa(y, h, '#d3dade', 'fog')),
   ...tiles, sp('vapor', 27, 54), sp('rabo', 19, 55),
-  ...clock({ x: 120, y: 14, color: '#f6e9d2', shadow: '#1c0f10' }), text(120, 74, '#d9b58c', DATE),
+  ...clock({ x: 120, y: 14, color: '#f6e9d2', shadow: '#1c0f10' }), text(120, 71, '#d9b58c', DATE),
   text(120, 222, '#e2b98a', FOCOS), ...[1, 2, 3].flatMap(i => { const y = 108 + (i - 1) * 24; return [text(162, y, '#e6efe6', `{F${i}_WD}`, 'left'), text(233, y, '#ffd36b', `{F${i}_TMAX}`, 'right')]; })];
 for (const l of L) if (l.when === '!') l.when = 'clouds';
 write(c, { id: 'chale', name: 'Chalé', name_en: 'Cabin', name_es: 'Cabaña', author: 'davicorrea0', desc: 'Dentro da casa da neve: o tempo de agora pela janela e os próximos 3 dias na lousa', desc_en: 'Inside the snow cabin: the weather right now through the window and the next 3 days on the chalkboard', desc_es: 'Dentro de la casa de la nieve: el tiempo de ahora por la ventana y los próximos 3 días en la pizarra', bg: '#4a2b24' }, L, saida('chale'));

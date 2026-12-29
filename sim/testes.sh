@@ -44,13 +44,14 @@ if [ -z "${GEN:-}" ]; then
   node wifi_ip_test.cjs "$G/wifi_ip.cpp"
   node portal_retry_test.cjs "$G/portal_retry.cpp"
   node painel_etag_test.cjs "$G/painel_etag.cpp"
+  node envio_aos_poucos_test.cjs "$G/envio_aos_poucos.cpp"
   node fs_mount_test.cjs "$G/fs_mount.cpp"
   node brilho_loop_test.cjs "$G/brilho_loop.cpp"
 fi
 export ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1
 g++ -std=c++17 -fsanitize=address,undefined -g sessoes_lista_test.cpp -o "$T/sessoes_lista"
 "$T/sessoes_lista" "$N"
-for t in sec stats jpg_nomem portal idioma telemetria state_cfg wifi_ip portal_retry painel_etag fs_mount brilho_loop; do
+for t in sec stats jpg_nomem portal idioma telemetria state_cfg wifi_ip portal_retry painel_etag envio_aos_poucos fs_mount brilho_loop; do
   g++ -std=c++17 -fsanitize=address,undefined -g -w "$G/$t.cpp" -o "$T/$t"
   "$T/$t"
 done
@@ -85,7 +86,7 @@ WSF="-std=c++17 -fsanitize=address,undefined -fno-sanitize=null -g -w -Ishim_ws 
 g++ $WSF -I../smalltv-pomodoro ws_parse_test.cpp -o "$T/ws_parse"
 "$T/ws_parse" todos
 g++ $WSF -DWS_UNPATCHED ws_parse_test.cpp -o "$T/ws_core"
-for c in c1 c2_fechado c2_mudo c2_lixo c2_valor_enorme c4_mudo c4_gotejamento c4_teto_total c3 c5 c6_host_stale c7_hdr_enorme c8_multipart_sem_upload c9_postargs_stale c10_haveplain_oob c11_abort_pos_arquivo; do
+for c in c1 c2_fechado c2_mudo c2_lixo c2_valor_enorme c4_mudo c4_gotejamento c4_teto_total c3 c5 c6_host_stale c7_hdr_enorme c8_multipart_sem_upload c9_postargs_stale c10_haveplain_oob c11_abort_pos_arquivo c12_campo_sem_nome c13_campos_demais c14_corpo_gotejado; do
   if "$T/ws_core" "$c" > "$T/ws_core.log" 2>&1; then echo "testes: o core SEM o remendo passou em $c: o teste não enxerga o defeito"; exit 1; fi
 done
 [ -n "${GEN:-}" ] || node pacote_ram_test.cjs  # pacote de mostrador × álbum e OTA: ligação entre as peças

@@ -35,9 +35,9 @@
     {
       "type": "text",
       "x": 117,
-      "y": 30,
+      "y": 35,
       "font": "bebas",
-      "size": 84,
+      "size": 74,
       "color": "#000000",
       "text": "{HH}:{MM}",
       "align": "center",
@@ -72,7 +72,7 @@
       "x": 61,
       "y": 160,
       "font": "pixel",
-      "size": 2,
+      "size": 3,
       "color": "#000000",
       "text": "{WD}",
       "align": "center"
@@ -80,9 +80,9 @@
     {
       "type": "text",
       "x": 61,
-      "y": 186,
+      "y": 195,
       "font": "pixel",
-      "size": 3,
+      "size": 2,
       "color": "#000000",
       "text": "{DD}/{MO}",
       "align": "center"

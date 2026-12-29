@@ -14,41 +14,64 @@ static void webFastClient() {
   cli.setTimeout(1500);
 }
 
-// Envia arquivo do LittleFS em blocos de 512 B (em vez dos 64 B de server.streamFile), agrupando pacotes TCP
-// durante o corpo e ligando TCP_NODELAY só no último bloco para evitar espera de ACK atrasado em keep-alive.
+// Envia arquivo do LittleFS aos poucos: o handler manda só o cabeçalho e o laço principal empurra o corpo (webLoop), sem
+// parar a tela. Antes uma foto de 185 KB prendia o relógio por ~2 s, e por mais de 8 s com o Wi-Fi perdendo pacotes.
+// Um envio por vez: enquanto ele dura, nenhum outro pedido é atendido, então nada apaga nem troca o arquivo aberto.
+// Quem chama NÃO fecha o File: as cópias dividem o mesmo arquivo, e quem fecha é o fim do envio.
+static File sendFile;
+static WiFiClient sendCli;
+static size_t sendRem = 0;
+static uint32_t sendAt = 0;  // último avanço
+
+static void webSendEnd(bool cut) {
+  if (cut) sendCli.abort();  // a resposta ficou menor que o Content-Length: o navegador precisa ver a falha
+  sendCli = WiFiClient();
+  sendFile.close();
+  sendRem = 0;
+}
+
 static void webStreamFile(File &f, PGM_P ct, bool gzip = false) {
-  WiFiClient cli = server.client();
-  cli.setNoDelay(false);
-  cli.setTimeout(5000);
-  size_t rem = f.size();
   if (gzip) server.sendHeader(F("Content-Encoding"), F("gzip"));
-  server.setContentLength(rem);
+  server.setContentLength(f.size());
   server.send_P(200, ct, PSTR(""));
-  if (server.method() == HTTP_HEAD) return;
+  if (server.method() == HTTP_HEAD || !f.size()) return;
+  sendFile = f;
+  sendCli = server.client();
+  sendCli.setNoDelay(false);
+  sendCli.setTimeout(1500);
+  sendRem = f.size();
+  sendAt = millis();
+}
+
+// Empurra o que couber no buffer do TCP por até 200 ms e devolve a vez para a tela. 5 s sem avanço: desiste.
+static void webSendPump() {
   uint8_t buf[512];
-  while (rem && cli.connected()) {
-    size_t want = rem < sizeof buf ? rem : sizeof buf;
-    size_t n = f.read(buf, want);
-    if (!n) break;
-    if (n == rem) cli.setNoDelay(true);
-    uint32_t t0 = millis();
-    size_t off = 0;
-    while (off < n && cli.connected()) {
-      size_t w = cli.write(buf + off, n - off);
-      if (w) {
-        off += w;
-        t0 = millis();
-      } else if (millis() - t0 > 5000) break;
-      else delay(1);
-    }
-    if (off < n) break;
-    rem -= n;
-    yield();
+  uint32_t t0 = millis();
+  while (sendRem) {
+    if (!sendCli.connected()) return webSendEnd(true);
+    size_t want = sendRem < sizeof buf ? sendRem : sizeof buf, room = sendCli.availableForWrite();
+    if (room) {  // qualquer espaço serve: só pacote cheio (536 B) sai sem esperar o ACK do anterior; em blocos fixos caía a 9 KB/s
+      if (want > room) want = room;
+      size_t n = sendFile.read(buf, want);
+      if (n != want) return webSendEnd(true);
+      if (n == sendRem) sendCli.setNoDelay(true);  // o último bloco sai já, sem esperar o ACK
+      if (sendCli.write(buf, n) != n) return webSendEnd(true);
+      sendRem -= n;
+      sendAt = millis();
+    } else if (millis() - sendAt > 5000) return webSendEnd(true);
+    else delay(1);
+    if (sendRem && millis() - t0 >= 200) return;
   }
-  if (rem && cli.connected()) cli.abort();
+  webSendEnd(false);
+}
+
+void webLoop() {
+  if (sendRem) webSendPump();
+  else server.handleClient();
 }
 #else
 static void webStreamFile(File &f, const char *ct, bool = false) { server.streamFile(f, ct); }
+void webLoop() { server.handleClient(); }
 #endif
 
 // Respostas JSON grandes usam HTTP em partes: o ESP8266 não precisa manter o documento inteiro em uma
@@ -691,9 +714,8 @@ static void sendPanel() {
     // que só zera o tamanho e deixa os bytes. Pelo c_str(), um pedido sem If-None-Match via o ETag do pedido anterior
     // e recebia 304 vazio (página em branco, até em aba anônima) até o relógio reiniciar.
     const String &inm = server.header(F("If-None-Match"));
-    if (inm.length() == sizeof("\"" PANEL_HASH "\"") - 1 && !strcmp_P(inm.c_str(), PSTR("\"" PANEL_HASH "\""))) server.send(304);
+    if (inm.length() == sizeof("\"" PANEL_HASH "\"") - 1 && !strcmp_P(inm.c_str(), PSTR("\"" PANEL_HASH "\""))) { server.send(304); f.close(); }
     else webStreamFile(f, PSTR("text/html"), true);  // .gz: Content-Encoding: gzip em blocos de 512 B
-    f.close();
     return;
   }
   server.sendHeader("Content-Encoding", "gzip");
@@ -939,7 +961,6 @@ void setupWeb() {
       server.sendHeader("Cache-Control", F("max-age=300"));
       secHeaders();
       webStreamFile(f, PSTR("image/png"));
-      f.close();
       return;
     }
     int t = server.arg("t").toInt();
@@ -1476,7 +1497,6 @@ void setupWeb() {
     server.sendHeader("Cache-Control", F("max-age=2592000"));  // 30 dias: o painel põe &v=<tamanho> na URL
     secHeaders();
     webStreamFile(file, isGif(f) ? PSTR("image/gif") : PSTR("image/jpeg"));
-    file.close();
   });
   // Troca a senha do /update. Se já houver senha, exige a atual.
   server.on(F("/api/otapass"), HTTP_POST, [] {

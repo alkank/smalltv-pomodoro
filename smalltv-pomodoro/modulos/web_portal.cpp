@@ -1470,6 +1470,17 @@ void setupWeb() {
   });
   server.on(F("/api/format"), HTTP_POST, [] {
     if (!guard()) return;
+    if (!fsOk && fsLayout2()) {  // não abriu ao ligar: o fsMount tenta de novo e só apaga se falhar outra vez
+      if (fsMark.magic == FS_MAGIC) {  // sem FS2A a migração não terminou: o próximo início já refaz, lendo o FS antigo
+        fsMark.magic = FS_PEDE;
+        EEPROM.put(FS_OFF, fsMark);
+        EEPROM.commit();
+      }
+      server.send_P(200, PSTR("text/plain"), PSTR("ok"));
+      delay(300);
+      safeRestart();
+      return;
+    }
     stopAlbum();
     liveImageClear();
     langPackClose();

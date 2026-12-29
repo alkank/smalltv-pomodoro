@@ -25,7 +25,9 @@ static bool keepValid(const char *path, const uint8_t *data, size_t len) {
 // Monta o LittleFS SEM formatar à toa: se falhar, os arquivos ficam intactos. Exceções:
 //  - migração 4M3M (0x100000) -> 4M2M (0x200000): sem a marca na EEPROM, salva dados críticos do FS antigo, formata e marca `pend`;
 //  - memória 4M2M já marcada, mas ilegível ou corrompida (begin() falha ou usedBytes > totalBytes, ex.: volta de outro firmware):
-//    salva o que estiver íntegro e válido, formata, recria as pastas e marca `pend` para o painel oferecer restauração do backup.
+//    tenta 3 vezes e, se não abrir, NÃO formata: fsOk = false, e o carregador (web/loader.html) oferece o botão Formatar.
+//    O pedido grava FS_PEDE e reinicia: se a memória abrir, tudo volta como estava; se não, salva o que estiver íntegro e
+//    válido, formata, recria as pastas e marca `pend` para o painel oferecer restauração do backup.
 // A marca FS2A também fica como o arquivo vazio /.l2 dentro do LittleFS: o setBootCount grava a EEPROM em todo início, e um
 // corte de energia no meio desse commit apaga a marca. Sem FS2A, mas com a memória sã e o /.l2, só regrava a marca.
 static void fsMarkFile() {
@@ -38,11 +40,15 @@ void fsMount() {
   LittleFSConfig fcfg;
   fcfg.setAutoFormat(false);
   LittleFS.setConfig(fcfg);
-  fsOk = LittleFS.begin();
-  bool fsBad = !fsOk;
-  if (fsOk) {
+  bool fsBad = true;
+  for (uint8_t i = 0; i < 3 && fsBad; i++) {  // uma leitura ruim ao ligar não pode custar as fotos
+    if (i) {
+      if (fsOk) LittleFS.end();
+      delay(150);
+    }
+    fsOk = LittleFS.begin();
     FSInfo fi;
-    if (!LittleFS.info(fi) || fi.usedBytes > fi.totalBytes) fsBad = true;
+    fsBad = !fsOk || !LittleFS.info(fi) || fi.usedBytes > fi.totalBytes;
   }
   // A capa ao vivo só vale com o relógio ligado (a versão dela mora na RAM): o /live.tmp de um envio cortado por queda
   // de energia e o /live.jpg que ninguém mais mostra ocupam até 64 KB cada um até a próxima capa.
@@ -52,14 +58,21 @@ void fsMount() {
   }
   if (!fsLayout2()) return;
   EEPROM.get(FS_OFF, fsMark);
-  bool migrating = fsMark.magic != FS_MAGIC;
+  bool pedido = fsMark.magic == FS_PEDE;
+  bool migrating = fsMark.magic != FS_MAGIC && !pedido;
   bool resume = fsMark.magic == FS_MIGR;  // a energia caiu no meio da migração: o FS atual está vazio ou pela metade
-  if (!fsBad && !migrating) {
+  if (fsMark.magic == FS_MAGIC) {
+    if (fsBad) {  // nunca apaga sem pedido
+      if (fsOk) LittleFS.end();
+      fsOk = false;
+      return;
+    }
     fsMarkFile();  // relógio vindo da 1.27 ou de antes: ganha o /.l2 no primeiro início
     return;
   }
-  if (!fsBad && LittleFS.exists(F("/.l2"))) {  // marca perdida na EEPROM, memória desta versão: nada a migrar
-    fsMark = {FS_MAGIC, 0};
+  // marca perdida na EEPROM com a memória desta versão, ou pedido de formatar com a memória abrindo de novo: nada a apagar
+  if (!fsBad && (pedido || LittleFS.exists(F("/.l2")))) {
+    fsMark = {FS_MAGIC, pedido ? fsMark.pend : (uint8_t)0};
     EEPROM.put(FS_OFF, fsMark);
     EEPROM.commit();
     return;
@@ -101,6 +114,11 @@ void fsMount() {
         EEPROM.commit();
       }
     }
+  }
+  if (pedido && fsMark.pend != 1) {  // se a energia cair depois do format(), o painel ainda oferece restaurar o backup
+    fsMark.pend = 1;
+    EEPROM.put(FS_OFF, fsMark);
+    EEPROM.commit();
   }
   fsOk = LittleFS.format() && LittleFS.begin();
   if (!fsOk) return;  // sem marca (ou falha ao recuperar): tenta de novo no próximo início

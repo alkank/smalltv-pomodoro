@@ -85,6 +85,7 @@ void fsMount() {
   // só na migração 4M3M de verdade (ali 0x200000 não monta): depois dela, os blocos dele podem sobreviver e trariam de
   // volta /hooks.txt, /rotation.txt e /apps.key já apagados.
   if (fsOk && !resume) readKeep(LittleFS);
+  langPackClose();
   if (fsOk) LittleFS.end();
   if (migrating && (!fsOk || resume)) {
     FS old(FSImplPtr(new littlefs_impl::LittleFSImpl(0x100000, 0x3FA000 - 0x100000, 256, 8192, 2)));
@@ -352,10 +353,11 @@ uint32_t fsInfoAt = 0;  // quando o espaço livre foi medido para o painel (0 = 
 // (sem montar a lista inteira na RAM); /api/fsdelete apaga um arquivo ou uma pasta inteira, menos o que
 // o relógio precisa para funcionar (fsKeep).
 bool fsKeep(const String &p) {
-  if (p == "/stats.bin" || p == "/.l2" || p == "/hooks.txt" || p == "/rotation.txt" || p == "/rotime.txt" || p == "/apps.key" ||
-      p == "/sessoes.txt" || p == "/sessoes.tmp" || p == "/live.tmp" || p == "/www" || p.startsWith("/www/")) return true;
-  if (p == "/image" || p == "/gif" || p == "/faces") return true;  // as pastas ficam; o que está dentro pode sair
-  return cfg.theme == THEME_PACK && p.startsWith(String("/faces/") + cfg.facePkg + ".");  // mostrador em uso
+  if (p == F("/stats.bin") || p == F("/.l2") || p == F("/hooks.txt") || p == F("/rotation.txt") || p == F("/rotime.txt") || p == F("/apps.key") ||
+      p == F("/sessoes.txt") || p == F("/sessoes.tmp") || p == F("/live.tmp") || p == F("/www") || p.startsWith(F("/www/"))) return true;
+  if ((p == F("/lang.pack") || p == F("/lang.tmp")) && cfg.lang == LANG_PACK) return true;  // pacote de idioma em uso
+  if (p == F("/image") || p == F("/gif") || p == F("/faces")) return true;  // as pastas ficam; o que está dentro pode sair
+  return cfg.theme == THEME_PACK && p.startsWith(String(F("/faces/")) + cfg.facePkg + ".");  // mostrador em uso
 }
 
 void sendStorage() {
@@ -363,10 +365,13 @@ void sendStorage() {
   static FSInfo fi;
   if (fsOk) LittleFS.info(fi);
   server.sendHeader("Cache-Control", F("no-store"));
-  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  server.send(200, PSTR("application/json"), "");
-  server.sendContent(String(F("{\"used\":")) + String(fsOk ? fi.usedBytes : 0) + F(",\"total\":") + String(fsOk ? fi.totalBytes : 0) +
-                     F(",\"block\":") + String(fsOk ? fi.blockSize : 0) + F(",\"files\":["));
+  jsonBegin();
+  char head[96];
+  snprintf_P(head, sizeof head, PSTR("{\"used\":%lu,\"total\":%lu,\"block\":%lu,\"files\":["),
+             (unsigned long)(fsOk ? fi.usedBytes : 0),
+             (unsigned long)(fsOk ? fi.totalBytes : 0),
+             (unsigned long)(fsOk ? fi.blockSize : 0));
+  server.sendContent(head);
   std::vector<String> dirs = {"/"};
   bool first = true;
   int n = 0;

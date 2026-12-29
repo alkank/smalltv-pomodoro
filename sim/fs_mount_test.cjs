@@ -37,8 +37,12 @@ function fn(sig) {
     throw Error('/rec/wipe so pode gravar FS_MAGIC quando a formatacao der certo');
 }
 {
+  const purge = fn('static void purgeOldPanels(');
+  if (!purge.includes('LittleFS.remove("/www/" + n);')) throw Error('purgeOldPanels deve remover painéis antigos de /www');
+  if (!purge.includes('dir.isDirectory()') || !purge.includes('if (!removed) break;'))
+    throw Error('purgeOldPanels deve ignorar subpastas e parar quando nenhuma entrada puder ser removida');
   const up = fn('static void handlePanelUpload() {');
-  const rm = up.indexOf('LittleFS.remove("/www/" + n);'), op = up.indexOf('LittleFS.open(F("/www/_novo"), "w")');
+  const rm = up.indexOf('purgeOldPanels('), op = up.indexOf('LittleFS.open(F("/www/_novo"), "w")');
   if (rm < 0 || op < 0 || rm > op) throw Error('handlePanelUpload deve limpar /www antes de abrir /www/_novo');
   const a = source.indexOf('server.on(F("/api/panel"), HTTP_POST'), b = source.indexOf('\n  }, handlePanelUpload);', a);
   if (a < 0 || b < 0) throw Error('/api/panel esperado');
@@ -49,7 +53,7 @@ function fn(sig) {
 
 // O /.l2 é do relógio: protegido no fsKeep e no grupo "Histórico e ajustes" do painel, nunca em "Outros"
 {
-  if (!fn('bool fsKeep(const String &p) {').includes('p == "/.l2"')) throw Error('fsKeep deve proteger o /.l2');
+  if (!fn('bool fsKeep(const String &p) {').includes('F("/.l2")') && !fn('bool fsKeep(const String &p) {').includes('p == "/.l2"')) throw Error('fsKeep deve proteger o /.l2');
   const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
   const m = html.match(/\['Histórico e ajustes',p=>\[([^\]]*)\]/);
   if (!m || !m[1].includes("'/.l2'")) throw Error('painel: o /.l2 deve ficar em Historico e ajustes');
@@ -78,6 +82,7 @@ fs.writeFileSync(out, `#include <cstdint>
 struct String : std::string { using std::string::string; String(const std::string &s) : std::string(s) {} };
 static const char *tr(const char *pt, const char *, const char *) { return pt; }
 static void message(const char *, const char *, const char *) {}
+static void langPackClose() {}  // lang_pack.h: o pacote de idioma fecha antes do format
 
 ${sessoes}
 ${appsKey}

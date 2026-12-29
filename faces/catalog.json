@@ -64,7 +64,7 @@
       "desc": "Relógio escuro com a semana do ano, a fase da Lua e a pressão atmosférica",
       "file": "barometro-lua.json",
       "preview": "barometro-lua.png",
-      "size": 5665,
+      "size": 5735,
       "fw": "1.28.0"
     },
     {
@@ -364,6 +364,16 @@
       "file": "noite-de-lua.json",
       "preview": "noite-de-lua.png",
       "size": 10612,
+      "fw": "1.28.0"
+    },
+    {
+      "id": "noite-lunar",
+      "name": "Noite lunar",
+      "author": "davicorrea0",
+      "desc": "Céu noturno calmo com a fase real da Lua, iluminação, semana ISO e pressão atmosférica",
+      "file": "noite-lunar.json",
+      "preview": "noite-lunar.png",
+      "size": 6870,
       "fw": "1.28.0"
     },
     {

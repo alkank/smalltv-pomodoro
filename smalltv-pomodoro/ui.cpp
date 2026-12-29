@@ -14,6 +14,8 @@
 #include "facepack.h"
 #include "setup_qr.h"
 #include "utf8_pixel.h"
+#include "lang_pack.h"
+#include "lang_pack_core.h"
 
 Adafruit_GFX *G = nullptr;
 #include <math.h>
@@ -37,20 +39,133 @@ static const char MO_L[6][12][7] PROGMEM = {{"JAN", "FEV", "MAR", "ABR", "MAI", 
 static uint16_t rowBuf[240] __attribute__((aligned(4)));
 uint16_t *uiRowBuf() { return rowBuf; }
 uint8_t uiLang = 0;
-char WD[7][5] = {"DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"};  // português até o uiSetLang
+char WD[7][7] = {"DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"};  // português até o uiSetLang (7: "周三" do pacote)
 char MO[12][7] = {"JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"};
 void uiSetLang(uint8_t lang) {
-  uiLang = lang <= 5 ? lang : 0;
-  memcpy_P(WD, WD_L[uiLang], sizeof WD);
-  memcpy_P(MO, MO_L[uiLang], sizeof MO);
+  uiLang = lang <= LANG_PACK ? lang : 0;
+  if (uiLang == LANG_PACK && !langPackOn()) uiLang = 1;  // sem pacote (ainda não montou, inválido, recuperação): inglês
+  const uint8_t base = uiLang == LANG_PACK ? 1 : uiLang;
+  for (int i = 0; i < 7; i++) strncpy_P(WD[i], WD_L[base][i], sizeof WD[0]);
+  memcpy_P(MO, MO_L[base], sizeof MO);
+  if (uiLang == LANG_PACK) {  // dias e meses do pacote; o que faltar (ou não couber) fica em inglês
+    char v[8];
+    for (int i = 0; i < 7; i++)
+      if (langPackText(lpFnvNum(lpFnvC("@WD"), i), v, sizeof WD[0])) strcpy(WD[i], v);
+    for (int i = 0; i < 12; i++)
+      if (langPackText(lpFnvNum(lpFnvC("@MO"), i), v, sizeof MO[0])) strcpy(MO[i], v);
+  }
   uiInvalidate();
+}
+static void trFmtPut(char *dst, size_t n, size_t &o, char ch) {
+  if (o + 1 < n) dst[o++] = ch;
+}
+static void trFmtPutStr(char *dst, size_t n, size_t &o, const char *s) {
+  if (!s) return;
+  while (*s && o + 1 < n) dst[o++] = *s++;
+}
+static void trFmtPutNum(char *dst, size_t n, size_t &o, long v, bool isUnsigned, int width, bool zeroPad) {
+  char tmp[16];
+  size_t len = 0;
+  bool neg = false;
+  unsigned long u;
+  if (!isUnsigned && v < 0) {
+    neg = true;
+    u = (unsigned long)(-(v + 1)) + 1u;
+  } else {
+    u = (unsigned long)v;
+  }
+  do {
+    tmp[len++] = (char)('0' + (u % 10u));
+    u /= 10u;
+  } while (u && len < sizeof tmp);
+  if (neg) trFmtPut(dst, n, o, '-');
+  for (int pad = width - (int)len - (neg ? 1 : 0); pad > 0; pad--)
+    trFmtPut(dst, n, o, zeroPad ? '0' : ' ');
+  while (len) trFmtPut(dst, n, o, tmp[--len]);
+}
+static void trFmtExec(char *dst, size_t n, const char *tpl,
+                      const unsigned long *nums, const bool *isU, int nNums,
+                      const char *const *strs, int nStrs) {
+  if (!n) return;
+  size_t o = 0;
+  int ni = 0, si = 0;
+  for (const char *p = tpl ? tpl : ""; *p && o + 1 < n; p++) {
+    if (*p != '%') { trFmtPut(dst, n, o, *p); continue; }
+    p++;
+    if (!*p) break;
+    if (*p == '%') { trFmtPut(dst, n, o, '%'); continue; }
+    bool zeroPad = false;
+    int width = 0;
+    if (*p == '0') { zeroPad = true; p++; }
+    while (*p >= '0' && *p <= '9') { width = width * 10 + (*p - '0'); p++; }
+    if ((*p == 'u' || *p == 'd') && ni < nNums) {
+      trFmtPutNum(dst, n, o, (long)nums[ni], isU[ni], width, zeroPad);
+      ni++;
+    } else if (*p == 's' && si < nStrs) {
+      trFmtPutStr(dst, n, o, strs[si++]);
+    } else if (*p) {
+      trFmtPut(dst, n, o, '%');
+      trFmtPut(dst, n, o, *p);
+    } else {
+      break;
+    }
+  }
+  dst[o] = 0;
+}
+void trFmtU(char *dst, size_t n, const char *tpl, unsigned val) {
+  unsigned long nums[1] = {val}; bool isU[1] = {true};
+  trFmtExec(dst, n, tpl, nums, isU, 1, nullptr, 0);
+}
+void trFmtD(char *dst, size_t n, const char *tpl, int val) {
+  unsigned long nums[1] = {(unsigned long)(long)val}; bool isU[1] = {false};
+  trFmtExec(dst, n, tpl, nums, isU, 1, nullptr, 0);
+}
+void trFmtS(char *dst, size_t n, const char *tpl, const char *s) {
+  const char *strs[1] = {s};
+  trFmtExec(dst, n, tpl, nullptr, nullptr, 0, strs, 1);
+}
+void trFmtUS(char *dst, size_t n, const char *tpl, unsigned u, const char *s) {
+  unsigned long nums[1] = {u}; bool isU[1] = {true};
+  const char *strs[1] = {s};
+  trFmtExec(dst, n, tpl, nums, isU, 1, strs, 1);
+}
+void trFmtUSS(char *dst, size_t n, const char *tpl, unsigned u, const char *s1, const char *s2) {
+  unsigned long nums[1] = {u}; bool isU[1] = {true};
+  const char *strs[2] = {s1, s2};
+  trFmtExec(dst, n, tpl, nums, isU, 1, strs, 2);
+}
+void trFmtHHMM(char *dst, size_t n, const char *tpl, int h, int m) {
+  unsigned long nums[2] = {(unsigned long)(long)h, (unsigned long)(long)m}; bool isU[2] = {false, false};
+  trFmtExec(dst, n, tpl, nums, isU, 2, nullptr, 0);
+}
+
+// WD/MO em letras latinas (inglês) para as fontes que só têm ASCII, com o pacote ativo
+void uiWdLatin(int i, char *out, size_t n) { strncpy_P(out, WD_L[1][i], n - 1); out[n - 1] = 0; }
+void uiMoLatin(int i, char *out, size_t n) { strncpy_P(out, MO_L[1][i], n - 1); out[n - 1] = 0; }
+static uint32_t fnvP(PGM_P p) {
+  uint32_t h = 2166136261u;
+  for (;; p++) {
+    const uint8_t c = pgm_read_byte(p);
+    if (!c) return h;
+    h ^= c;
+    h *= 16777619u;
+  }
 }
 const char *trP(PGM_P pt, PGM_P en, PGM_P es) {
   static char buf[4][48];
   static uint8_t k = 0;
   char *b = buf[k++ & 3];
   PGM_P texto = uiLang == 1 ? en : uiLang == 2 ? es : pt;
-  if (uiLang >= 3) {
+  if (uiLang == LANG_PACK) {
+    // Texto do pacote: só vale se os especificadores de printf forem os mesmos do inglês (alguns tr() são o formato
+    // de um snprintf); senão, e sem tradução, o inglês.
+    char sigP[16], sigE[16];
+    if (langPackText(fnvP(pt), b, sizeof buf[0]) &&
+        lpFmtSig(b, [](const char *q) { return *q; }, sigP, sizeof sigP) &&
+        lpFmtSig(en, [](const char *q) { return (char)pgm_read_byte(q); }, sigE, sizeof sigE) && !strcmp(sigP, sigE))
+      return b;
+    texto = en;
+  } else if (uiLang >= 3) {
     uint32_t hash = 2166136261u;
     for (PGM_P p = pt;; p++) {
       const uint8_t c = pgm_read_byte(p);
@@ -85,13 +200,46 @@ static const char *phaseLabel(uint8_t p) {
 }
 
 // ---------- texto (fonte 6x8 embutida) ----------
+// Ideogramas do pacote de idioma (idioma 6): célula 12x12; a partir do tamanho 3, dobrada (24x24).
+uint8_t uiPackScale(uint8_t sz) { return sz >= 3 ? 2 : 1; }
+// Caractere de 3 bytes em UTF-8 (U+0800..U+FFFF) com o pacote ativo: devolve o code point e avança p; senão 0 e p fica.
+uint16_t uiPackNext(const unsigned char *&p) {
+  if (uiLang != LANG_PACK || p[0] < 0xE0 || p[0] > 0xEF || (p[1] & 0xC0) != 0x80 || (p[2] & 0xC0) != 0x80) return 0;
+  const uint16_t cp = (p[0] & 0x0F) << 12 | (p[1] & 0x3F) << 6 | (p[2] & 0x3F);
+  if (cp < 0x800) return 0;
+  p += 3;
+  return cp;
+}
+// Desenha o glifo com o canto em (x, y0), escala k; sem o glifo no pacote, uma caixa vazada. Devolve a largura.
+int uiPackGlyph(int x, int y0, uint8_t k, uint16_t c, uint16_t cp) {
+  uint8_t bm[LP_GLYPH];
+  if (!langPackGlyph(cp, bm)) {
+    G->drawRect(x + k, y0 + k, 10 * k, 10 * k, c);
+    return 12 * k;
+  }
+  for (int r = 0; r < 12; r++)
+    for (int q = 0; q < 12; q++) {
+      const int bit = r * 12 + q;
+      if (bm[bit >> 3] & (0x80 >> (bit & 7))) G->fillRect(x + q * k, y0 + r * k, k, k, c);
+    }
+  return 12 * k;
+}
+
 int textW(const char *s, uint8_t sz) {
   bool ascii = true;
   for (const unsigned char *p = (const unsigned char *)s; *p; p++)
     if (*p >= 0x80) { ascii = false; break; }
   int n = 0;
   if (ascii) n = strlen(s);
-  else
+  else if (uiLang == LANG_PACK) {
+    int w = 0;
+    bool latino = false;  // o espaço de 1 px depois da última letra latina não conta (como no caso sem ideogramas)
+    for (const unsigned char *p = (const unsigned char *)s; *p;) {
+      if (uiPackNext(p)) { w += 12 * uiPackScale(sz); latino = false; }
+      else if (utf8ToCp437(p)) { w += 6 * sz; latino = true; }
+    }
+    return w ? w - (latino ? sz : 0) : 0;
+  } else
     for (const unsigned char *p = (const unsigned char *)s; *p;)
       if (utf8ToCp437(p)) n++;
   return n ? n * 6 * sz - sz : 0;
@@ -109,10 +257,14 @@ void text(int x, int y, uint8_t sz, uint16_t c, const char *s) {
   if (!ascii) {
     G->cp437(true);
     for (const unsigned char *p = (const unsigned char *)s; *p;) {
+      if (const uint16_t cp = uiPackNext(p)) {  // ideograma de 12 px centrado na linha de 8*sz
+        const uint8_t k = uiPackScale(sz);
+        x += uiPackGlyph(x, y + (8 * sz - 12 * k) / 2, k, c, cp);
+        continue;
+      }
       uint16_t ch = utf8ToCp437(p);
       if (!ch) continue;
-      if (ch >= 0x100) uiDrawCyr(x, y, ch - 0x100, c, sz);
-      else G->drawChar(x, y, ch, c, c, sz);
+      uiDrawPixelGlyph(G, x, y, ch, c, sz);
       x += 6 * sz;
     }
     return;
@@ -124,6 +276,26 @@ void text(int x, int y, uint8_t sz, uint16_t c, const char *s) {
 }
 void textC(int cx, int y, uint8_t sz, uint16_t c, const char *s) { text(cx - textW(s, sz) / 2, y, sz, c, s); }
 void textR(int rx, int y, uint8_t sz, uint16_t c, const char *s) { text(rx - textW(s, sz), y, sz, c, s); }
+
+void wxEmptyTexts(const UiState &s, const char *&title, const char *&sub) {
+  title = !s.weatherOn ? tr("Clima desligado", "Weather off", "Clima apagado")
+        : s.wx.fail    ? tr("Clima indisponível", "Weather unavailable", "Clima no disponible")
+                       : tr("Buscando clima", "Fetching weather", "Buscando clima");
+  sub = !s.weatherOn ? tr("defina a cidade no painel", "set the city in the panel", "elige la ciudad en el panel")
+      : s.wx.fail    ? tr("tentando de novo", "retrying", "reintentando")
+                     : nullptr;
+}
+
+bool wxForecastChanged(Cache &c, const UiState &s) {
+  char key[24];
+  snprintf_P(key, sizeof key, PSTR("%u %d %d %d"), (unsigned)s.wx.version, s.weatherOn, s.wx.ok, s.timeOk ? s.now.tm_wday : -1);
+  return changed(c, key);
+}
+
+void drawRainDrop(int cx, int cy, int r, int tipY, uint16_t c) {
+  G->fillCircle(cx, cy, r, c);
+  G->fillTriangle(cx - r, cy - 1, cx + r, cy - 1, cx, tipY, c);
+}
 
 // Cirílico 5x7: cinco colunas, bit 0 no alto. As caudas usam a oitava linha da célula 6x8.
 // Letras iguais às latinas repetem aqui os bytes de glcdfont.c; a tabela inteira fica na flash.
@@ -247,7 +419,7 @@ void degree(int x, int y, uint8_t sz, uint16_t c) {
 // "23°" centralizado em cx
 void tempText(int cx, int y, uint8_t sz, uint16_t c, float v) {
   char b[8];
-  snprintf(b, sizeof b, "%d", (int)lroundf(v));
+  snprintf_P(b, sizeof b, PSTR("%d"), (int)lroundf(v));
   int w = textW(b, sz) + sz + 2 * (sz + 1) + 2;
   int x = cx - w / 2;
   text(x, y, sz, c, b);
@@ -381,8 +553,10 @@ int displayHour(const UiState &s) {
 }
 
 void dateLabel(const UiState &s, char *out, size_t n) {
-  if (s.timeOk) snprintf(out, n, "%s %02d %s", WD[s.now.tm_wday], s.now.tm_mday, MO[s.now.tm_mon]);
-  else snprintf(out, n, "%s", tr("SINCRONIZANDO", "SYNCING", "SINCRONIZANDO"));
+  if (s.timeOk && uiLang == LANG_PACK && langPackOrder() == 1)  // 12月16日 周三
+    snprintf_P(out, n, PSTR("%s%d%s %s"), MO[s.now.tm_mon], s.now.tm_mday, langPackDaySuffix(), WD[s.now.tm_wday]);
+  else if (s.timeOk) snprintf_P(out, n, PSTR("%s %02d %s"), WD[s.now.tm_wday], s.now.tm_mday, MO[s.now.tm_mon]);
+  else snprintf_P(out, n, PSTR("%s"), tr("SINCRONIZANDO", "SYNCING", "SINCRONIZANDO"));
 }
 
 // Barra superior: data à esquerda, texto livre (IP/hora) à direita.
@@ -454,8 +628,8 @@ bool uiFocusHide = false;
 // O que decide redesenhar a parte dos focos: a contagem e a meta, ou (com a chave desligada) a umidade
 int focusKey(const UiState &s) { return uiFocusHide ? -1 - (s.weatherOn && s.wx.ok ? s.wx.hum : 1000) : (int)s.today * 1000 + s.dailyGoal; }
 void humText(const UiState &s, char *b, size_t n) {
-  if (s.weatherOn && s.wx.ok) snprintf(b, n, "%d%%", s.wx.hum);
-  else snprintf(b, n, "--");
+  if (s.weatherOn && s.wx.ok) snprintf_P(b, n, PSTR("%d%%"), s.wx.hum);
+  else snprintf_P(b, n, PSTR("--"));
 }
 bool uiAnimPaused = false;  // não animar (tela apagada ou chave Animação desligada): não redesenha nem pede memória
 bool wxAnimTick(uint32_t ms, uint16_t periodMs) {
@@ -470,7 +644,7 @@ const char *rainSoonText(uint8_t m) {
   static char b[20];
   if (!m) return "";
   if (m < 15) return tr("chuva logo", "rain soon", "lluvia ya");
-  snprintf(b, sizeof b, tr("chuva %u min", "rain %u min", "lluvia %u min"), m);  // curto: cabe ao lado do tomate
+  trFmtU(b, sizeof b, tr("chuva %u min", "rain %u min", "lluvia %u min"), m);  // curto: cabe ao lado do tomate
   return b;
 }
 
@@ -603,7 +777,7 @@ const UiSprite *plantSprite(uint16_t streak) {
 void streakBadge(int x, int y, uint16_t streak, uint16_t c) {
   if (!streak) return;
   char n[6];
-  snprintf(n, sizeof n, "%u", streak);
+  snprintf_P(n, sizeof n, PSTR("%u"), streak);
   uiSprite(&SPR_CHAMA, x, y, 1);
   text(x + 10, y + 2, 1, c, n);
 }
@@ -909,7 +1083,7 @@ uint16_t mix(uint16_t a, uint16_t b, float f) {
 // "23° Poucas nuvens" centralizado (grau desenhado à mão)
 void tempDesc(int cy, uint8_t sz, uint16_t ct, uint16_t cd, float t, const char *desc) {
   char n[8];
-  snprintf(n, sizeof n, "%d", (int)lroundf(t));
+  snprintf_P(n, sizeof n, PSTR("%d"), (int)lroundf(t));
   int degW = 2 * (sz + 1) + sz;
   int w = textW(n, sz) + degW + 6 * sz + textW(desc, sz);
   int x = 120 - w / 2;
@@ -1176,8 +1350,8 @@ void uiRenderNotify(const UiState &s, const char *message) {
   int minute = s.timeOk ? s.now.tm_min : -1;
   if (minute != lastMinute) {
     char hm[8];
-    if (s.timeOk) snprintf(hm, sizeof hm, "%02d:%02d", displayHour(s), s.now.tm_min);
-    else snprintf(hm, sizeof hm, "--:--");
+    if (s.timeOk) snprintf_P(hm, sizeof hm, PSTR("%02d:%02d"), displayHour(s), s.now.tm_min);
+    else snprintf_P(hm, sizeof hm, PSTR("--:--"));
     G->fillRect(150, 210, 78, 18, uiRgb(11, 70, 84));
     textR(226, 212, 2, uiRgb(244, 246, 255), hm);
     lastMinute = minute;
@@ -1196,6 +1370,33 @@ static void ringDot(int deg, uint16_t c) {
   G->fillCircle(AX + cosf(a) * 110, AY + sinf(a) * 110, 6, c);
 }
 
+// Trilho completo do anel (r = 104..116) por varredura de linhas inteira: sem sinf/cosf e sem overdraw.
+static void ringTrack(uint16_t c) {
+  const int rOut = 116, rIn = 104;
+  const int rOut2 = rOut * rOut, rIn2 = rIn * rIn;
+  int xo = rOut, xi = rIn;
+  for (int dy = 0; dy <= rOut; dy++) {
+    int dy2 = dy * dy;
+    while (xo > 0 && xo * xo + dy2 > rOut2) xo--;
+    if (dy >= rIn) {
+      int w = 2 * xo + 1;
+      G->drawFastHLine(AX - xo, AY - dy, w, c);
+      if (dy) G->drawFastHLine(AX - xo, AY + dy, w, c);
+    } else {
+      while (xi > 0 && xi * xi + dy2 >= rIn2) xi--;
+      int w = xo - xi;
+      if (w > 0) {
+        G->drawFastHLine(AX - xo, AY - dy, w, c);
+        G->drawFastHLine(AX + xi + 1, AY - dy, w, c);
+        if (dy) {
+          G->drawFastHLine(AX - xo, AY + dy, w, c);
+          G->drawFastHLine(AX + xi + 1, AY + dy, w, c);
+        }
+      }
+    }
+  }
+}
+
 void uiRenderPomodoro(const UiState &s) {
   TimeLayout pomo;
   memcpy_P(&pomo, &TL_POMO, sizeof pomo);
@@ -1205,7 +1406,7 @@ void uiRenderPomodoro(const UiState &s) {
   // anel: trilho apagado + progresso na cor da fase, desenhado só no trecho novo (totalMs <= 99 min cabe em 32 bits x 360)
   int target = (s.totalMs && s.remainingMs < s.totalMs) ? (int)((uint32_t)(s.totalMs - s.remainingMs) * 360u / s.totalMs) : 0;
   if (full || target < lastRing) {
-    for (int d = 0; d < 360; d += 1) ringDot(d, DIM);
+    ringTrack(DIM);
     lastRing = 0;
     ringDot(0, col);
   }
@@ -1257,19 +1458,19 @@ void uiRenderPomodoro(const UiState &s) {
   if (s.sessionCycles) {
     uint8_t cur = s.sessionFoci + (s.phase == PH_WORK ? 1 : 0);
     if (cur > s.sessionCycles) cur = s.sessionCycles;
-    snprintf(sess, sizeof sess, "%u/%u - ", cur, s.sessionCycles);
+    snprintf_P(sess, sizeof sess, PSTR("%u/%u - "), cur, s.sessionCycles);
   }
-  if (!s.running) snprintf(st, sizeof st, "%s%s", sess, tr("PAUSADO", "PAUSED", "PAUSADO"));
+  if (!s.running) snprintf_P(st, sizeof st, PSTR("%s%s"), sess, tr("PAUSADO", "PAUSED", "PAUSADO"));
   else if (s.timeOk) {
     struct tm t = s.now, e;
     time_t end = mktime(&t) + secs;
     localtime_r(&end, &e);
     char endTxt[20];
-    snprintf(endTxt, sizeof endTxt, tr("termina %02d:%02d", "ends %02d:%02d", "termina %02d:%02d"), e.tm_hour, e.tm_min);
-    snprintf(st, sizeof st, "%s%s", sess, endTxt);
+    trFmtHHMM(endTxt, sizeof endTxt, tr("termina %02d:%02d", "ends %02d:%02d", "termina %02d:%02d"), e.tm_hour, e.tm_min);
+    snprintf_P(st, sizeof st, PSTR("%s%s"), sess, endTxt);
   } else if (sess[0]) {
     sess[strlen(sess) - 3] = 0;  // remove " - " sem hora
-    snprintf(st, sizeof st, "%s", sess);
+    snprintf_P(st, sizeof st, PSTR("%s"), sess);
   } else st[0] = 0;
   if (changed(cB, st)) {
     G->fillRect(50, 184, 140, 10, BG);
@@ -1313,7 +1514,7 @@ void uiWifiSetup(const char *ssid, const char *pass, const char *ip, bool connec
   char payload[SETUP_WIFI_TEXT];
   bool ok;
   if (connected) {
-    int n = snprintf(payload, sizeof payload, "http://%s/", ip);
+    int n = snprintf_P(payload, sizeof payload, PSTR("http://%s/"), ip);
     ok = n > 0 && (size_t)n < sizeof payload;
   } else ok = setupWifiPayload(payload, sizeof payload, ssid, pass);
   uint8_t qr[SETUP_QR_BYTES];
@@ -1430,7 +1631,7 @@ void uiVcomTest(uint8_t vcom, bool full) {
   }
   int mv = 100 + 25 * vcom;  // registrador VCOMS do ST7789: 0,100 V + 25 mV por passo
   char v[20];
-  snprintf(v, sizeof v, "VCOM %d%c%03d V", mv / 1000, uiLang == 1 ? '.' : ',', mv % 1000);
+  snprintf_P(v, sizeof v, PSTR("VCOM %d%c%03d V"), mv / 1000, uiLang == 1 ? '.' : ',', mv % 1000);
   G->fillRect(0, 18, 240, 18, BG);
   textC(120, 20, 2, vcom == UI_VCOM_DEFAULT ? TEXT : SUN, v);
 }
@@ -1486,7 +1687,7 @@ void uiUpdateProgress(uint8_t pct, bool force) {
   otaPct = pct;
   otaBar(pct * OTA_N * OTA_B / 100);
   char b[6];
-  snprintf(b, sizeof b, "%u%%", pct);
+  snprintf_P(b, sizeof b, PSTR("%u%%"), pct);
   G->fillRect(60, 148, 120, 24, BG);
   textC(120, 148, 3, TEXT, b);
 }

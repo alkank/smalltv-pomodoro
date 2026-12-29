@@ -211,7 +211,7 @@ static void tomatoBottom(const UiState &s) {
   G->fillRect(0, GROUND_Y + 10, 240, 240 - GROUND_Y - 10, soil);
   for (int i = 0; i < 14; i++) G->fillRect((i * 29 + 7) % 236, GROUND_Y + 12 + (i * 7) % 24, 3, 3, uiRgb(74, 47, 33));
   char b[40];
-  snprintf(b, sizeof b, tr("%u %s hoje  %s", "%u %s today  %s", "%u %s hoy  %s"), s.today, s.today == 1 ? tr("foco", "session", "foco") : tr("focos", "sessions", "focos"), s.ip ? s.ip : "");
+  trFmtUSS(b, sizeof b, tr("%u %s hoje  %s", "%u %s today  %s", "%u %s hoy  %s"), s.today, s.today == 1 ? tr("foco", "session", "foco") : tr("focos", "sessions", "focos"), s.ip ? s.ip : "");
   // texto com contorno escuro para ler por cima da textura da terra; a chama da sequência à esquerda
   int cx = s.streak ? 132 : 120;
   textC(cx + 1, GROUND_Y + 22, 1, uiRgb(50, 30, 20), b);

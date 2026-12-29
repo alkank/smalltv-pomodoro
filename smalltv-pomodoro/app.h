@@ -28,6 +28,7 @@
 #include <coredecls.h>  // settimeofday_cb: avisa quando o SNTP muda a hora
 #include "ui.h"
 #include "facepack.h"
+#include "lang_pack.h"
 #include "appdata.h"
 #include "src/AnimatedGIF/AnimatedGIF.h"
 extern "C" uint32_t _FS_start;
@@ -325,7 +326,9 @@ extern uint16_t packLoadMs;  // ms da última carga de pacote de mostrador (modu
 void defaultSettings();
 void crashLoad();
 void crashUpTick(uint32_t sec, uint32_t minHeap, uint32_t minBlk);  // segundos ligado e mínimos na RTC (diagLoop, 1x/s): valem no watchdog de hardware
+extern bool crashBoot;      // este início veio de uma queda (o pacote de idioma não abre: ver main.cpp)
 extern uint32_t crashMins;  // mínimos de heap/bloco antes da queda deste início (crashMinsPack; 0 = sem queda agora)
+extern bool crashBoot;      // true quando este início veio de uma queda anormal (não pula BootCount)
 void setBootCount(uint8_t n);
 void safeRestart();
 void loadSettings();
@@ -344,6 +347,13 @@ int32_t localOffset();
 void warmFlush();
 void setLcdView(bool lcd);
 void briFade();
+bool backlightOff();
+void tftWake();
+void cpuSetMhz(uint8_t m);
+struct CpuBoost {
+  CpuBoost() { cpuSetMhz(160); }
+  ~CpuBoost() { if (!inAlbum) cpuSetMhz(80); }
+};
 void updateBrightness(bool force = false);
 void startPhase(Phase p, bool run);
 void tickPomodoro();
@@ -449,6 +459,7 @@ void tftPixelsBE(uint16_t *px, int n);
 void tftBitmapBE(int16_t x, int16_t y, uint16_t *px, int16_t w, int16_t h);
 void applyVcom(uint8_t v);
 void applyPanel();
+static const char *ipString();
 String hhmm(const struct tm &t);
 void message(const char *a, const char *b = "", const char *c = "", const char *d = "");
 void bootAnim(uint8_t done);

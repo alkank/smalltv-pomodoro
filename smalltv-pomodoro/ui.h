@@ -151,13 +151,26 @@ bool uiScrollActive();
 inline uint16_t uiScrollSad(bool flip, int rows, int offset) {
   return (uint16_t)(flip && offset ? rows - offset : offset);
 }
-void uiSetLang(uint8_t lang);                // 0 português, 1 inglês, 2 espanhol, 3 alemão, 4 russo, 5 francês
+void uiSetLang(uint8_t lang);                // 0 português, 1 inglês, 2 espanhol, 3 alemão, 4 russo, 5 francês, 6 pacote (lang_pack.h; sem ele, inglês)
+void uiWdLatin(int i, char *out, size_t n);  // dia/mês em inglês, para as fontes só ASCII com o pacote ativo
+void uiMoLatin(int i, char *out, size_t n);
+uint8_t uiPackScale(uint8_t sz);                         // ideogramas do pacote: 1 até o tamanho 2, 2 a partir do 3
+uint16_t uiPackNext(const unsigned char *&p);            // code point de 3 bytes com o pacote ativo (avança p), senão 0
+int uiPackGlyph(int x, int y0, uint8_t k, uint16_t c, uint16_t cp);  // desenha e devolve a largura (12*k)
 extern uint8_t uiLang;
 // tr("pt", "en", "es"): os três textos ficam na flash (PSTR) e o do idioma atual é copiado para um
 // de 6 buffers rotativos de 48 bytes (RAM é escassa: o GIF do álbum precisa de ~22 KB contíguos).
 // O ponteiro vale até mais 5 chamadas de tr(); quem guarda o texto deve copiar.
 const char *trP(PGM_P pt, PGM_P en, PGM_P es);
 #define tr(pt, en, es) trP(PSTR(pt), PSTR(en), PSTR(es))
+// Formata templates de tradução sem passar texto externo (pacote de idioma) como format string de snprintf:
+// aceita %u, %d, %02d e %s (e %%), evitando alertas de format string controlada por arquivo (CodeQL).
+void trFmtU(char *dst, size_t n, const char *tpl, unsigned val);
+void trFmtD(char *dst, size_t n, const char *tpl, int val);
+void trFmtS(char *dst, size_t n, const char *tpl, const char *s);
+void trFmtUS(char *dst, size_t n, const char *tpl, unsigned u, const char *s);
+void trFmtUSS(char *dst, size_t n, const char *tpl, unsigned u, const char *s1, const char *s2);
+void trFmtHHMM(char *dst, size_t n, const char *tpl, int h, int m);
 // Uma linha de 240 pixels alinhada a 4 bytes, compartilhada: a cópia alinhada que o SPI exige (tftPixels), o
 // desenho do GIF e a linha do Flip. Nunca há dois usos ao mesmo tempo (um buffer só em vez de três: ~700 bytes).
 uint16_t *uiRowBuf();

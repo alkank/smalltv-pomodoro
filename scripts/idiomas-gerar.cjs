@@ -364,5 +364,5 @@ function principal() {
   for (const idioma of IDIOMAS) console.log(`${idioma}: ${resumos[idioma].total} bytes (${resumos[idioma].n * 4} hashes + ${resumos[idioma].n * 2} offsets + ${resumos[idioma].strings} textos)`);
 }
 
-module.exports = { fnv1a, extractTrCalls, validarLiteralPt };
+module.exports = { fnv1a, extractTrCalls, validarLiteralPt, arquivosFirmware, especificadores, temPorcentagemSolta };
 if (require.main === module) principal();

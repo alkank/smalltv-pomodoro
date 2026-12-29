@@ -5,7 +5,7 @@ const path = require('node:path');
 const weather = fs.readFileSync(path.join(__dirname, '../smalltv-pomodoro/modulos/weather.cpp'), 'utf8');
 const keys = (weather.match(/^static const char K_\w+\[\] PROGMEM = .*$/gm) || []).join('\n');
 const parser = weather.match(/static uint16_t pressureHpa\(JsonVariantConst value\) \{[\s\S]*?\n\}/)[0];
-const filter = weather.match(/JsonDocument filter;[\s\S]*?(?=  JsonDocument doc;)/)[0];
+const filter = weather.match(/JsonDocument filter;[\s\S]*?(?=  Json(?:CapAlloc|Document doc))/)[0];
 const read = weather.match(/wx\.press = [^;]+;/)[0];
 assert.match(weather, /&current=[^"]*,pressure_msl"/);
 

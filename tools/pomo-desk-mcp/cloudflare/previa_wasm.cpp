@@ -11,6 +11,19 @@
 #include "facepack.h"
 #include "appdata.h"
 #include "custo_quadro.h"
+#include "lang_pack.h"
+
+// Stubs sem pacote de idioma no renderizador WASM (nao ha LittleFS/lang.pack).
+bool langPackOpen() { return false; }
+void langPackClose() {}
+bool langPackOn() { return false; }
+bool langPackText(uint32_t, char *, size_t) { return false; }
+bool langPackGlyph(uint16_t, uint8_t *) { return false; }
+uint8_t langPackOrder() { return 0; }
+const char *langPackCode() { return ""; }
+const char *langPackDaySuffix() { return ""; }
+uint32_t langPackCrc() { return 0; }
+bool langPackCheckTmp() { return false; }
 
 #define WASM_EXPORT(name) __attribute__((export_name(name)))
 

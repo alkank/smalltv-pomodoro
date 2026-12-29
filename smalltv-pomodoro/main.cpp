@@ -490,18 +490,18 @@ void loop() {
   diagLoop();
   if (bootCount && millis() > 30000) setBootCount(0);  // ficou ligado: não foi uma inicialização curta
   if (recoveryMode) {
-    server.handleClient();
+    webLoop();
     if (!otaHold()) setupQrScreen(true);
     return;
   }
   if (portalMode) {
     if (dns) dns->processNextRequest();
-    server.handleClient();
+    webLoop();
     if (!otaHold()) setupQrScreen(false);
     portalRetryLoop();  // tenta a rede salva em segundo plano, só com o AP vazio (não reinicia mais a cada 5 min)
     return;
   }
-  server.handleClient();
+  webLoop();
   mdnsLoop();
   statsFlush();
   settingsFlush(false);

@@ -16,7 +16,7 @@ const pTrue = corpo.indexOf('WiFi.persistent(true);'), pUp = corpo.indexOf('if (
 if (pTrue < 0 || pUp < 0 || pTrue < pUp || pTrue > pRst || corpo.indexOf('WiFi.persistent(false);', pTrue) < 0)
   throw Error('portalRetryLoop só liga persistent(true) após wifiUp() e desliga antes de reiniciar');
 const main = fs.readFileSync(__dirname + '/../smalltv-pomodoro/main.cpp', 'utf8').replace(/\r\n/g, '\n');
-const pm = main.slice(main.indexOf('  if (portalMode) {'), main.indexOf('  server.handleClient();\n  mdnsLoop();'));
+const pm = main.slice(main.indexOf('  if (portalMode) {'), main.indexOf('  webLoop();\n  mdnsLoop();'));
 if (!pm.includes('portalRetryLoop();') || /300000|safeRestart/.test(pm)) throw Error('main: o portal chama portalRetryLoop e não reinicia por tempo');
 const sp = source.slice(source.indexOf('void startPortal() {'), source.indexOf('server.on("/", HTTP_GET', source.indexOf('void startPortal() {')));
 if (!sp.includes('portalRetryAt = portalIdleAt = millis() | 1;')) throw Error('startPortal marca o começo da espera de 90 s e dos 60 min');

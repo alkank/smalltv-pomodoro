@@ -343,6 +343,7 @@ void rtcTimeSave();
 void rtcTimeRestore();
 void applyTimezone(uint8_t rot = 0);
 void timeGuardBegin();
+void webLoop();
 int32_t localOffset();
 void warmFlush();
 void setLcdView(bool lcd);

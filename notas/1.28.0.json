@@ -1,26 +1,29 @@
 {
   "pt": [
-    "Sistema de arquivos atualizado para LittleFS v2.11.3, com menor uso de RAM fixa e flash e recuperação automática no boot preservando ajustes e histórico.",
-    "Decodificador AnimatedGIF-LowMem no álbum: economiza 3,3 KB de RAM por quadro de GIF mantendo todas as validações de segurança.",
-    "Novo portal cativo de Wi-Fi (192.168.4.1) no padrão escuro do painel, com barras de sinal, senha embutida na rede escolhida e preservação/rodízio de até 3 redes Wi-Fi salvas no boot, painel e portal.",
-    "Carregamento suave no painel: miniaturas de fotos, GIFs e mostradores mostram skeleton animado enquanto carregam, sem ícone de imagem quebrada.",
-    "Tomatinho animado em dose dupla: acompanha os estados no mostrador Tomate (incluindo guarda-chuva na chuva) e ganha mostrador animado próprio na galeria.",
-    "Progresso ao vivo no OTA (barra de 20 blocos na tela e etapas no painel), abas com endereço próprio (/clock, /focus, /photos, /settings, /miniapps) e botão Voltar, além de mostradores renovados, buffer compartilhado uiOffscreen, debounce de 1,5 s e DELETE /api/notify."
+    "Versão 1.28.0 (beta): mais rápida, mais segura, com 8 idiomas, fase da Lua, pressão atmosférica e 4 novos miniapps.",
+    "LittleFS v2.11.3 com marca /.l2 contra formatação indevida, recuperação automática no boot, AnimatedGIF-LowMem (−3,3 KB/quadro) e conferência de GIF uma vez por boot.",
+    "Otimizações e modularização: CPU dinâmica 80/160 MHz, sleep do TFT, streaming de 512 B no GET /, menor uso de RAM fixa (~35,6 KB) e OTA fechando escutas do .local e Alexa durante o envio.",
+    "Idiomas: acentos em português e espanhol (inclusive na fonte Outfit), textos ajustados em francês e novo motor de pacotes baixáveis para a tela (chinês e coreano em beta).",
+    "Segurança reforçada no analisador HTTP (ws_parse), Alexa (CSRF), clima (SSRF), importação de histórico e /api/wifiscan?go=1 exigindo X-SmallTV.",
+    "Painel e novidades: portal Wi-Fi escuro com até 3 redes salvas, skeletons e LQIP 8×8, restauração buscando na loja de miniapps, barra de progresso no OTA e aviso de backup incompleto.",
+    "Novos dados e galeria: semana ISO ({WK}), fase da Lua ({time.moon}), iluminação ({time.illum}) e pressão ({PRESS}) com os mostradores Barômetro e Lua e Noite lunar, além de Lareira de Natal, Virada, Cafeteria, Trem, Lanterna dourada, Dancheong e os miniapps Social, Ar e Sol, Agenda e Cotação."
   ],
   "en": [
-    "Upgraded filesystem to LittleFS v2.11.3 with lower static RAM/flash usage and automatic corruption recovery on boot keeping settings and history intact.",
-    "AnimatedGIF-LowMem decoder for the album: saves 3.3 KB of transient RAM per GIF frame while preserving all safety checks.",
-    "Redesigned dark Wi-Fi captive portal (192.168.4.1) matching the web panel, plus full support for up to 3 saved Wi-Fi networks across boot, panel and portal.",
-    "Skeleton shimmer loading and smooth image fade-in for photos, GIFs and clock faces, eliminating broken-image icons while items queue.",
-    "Animated little tomato in the built-in Tomato face (including umbrella in the rain) and its own animated gallery face (day, goal, rain, night).",
-    "Live OTA progress bar on clock and panel, per-tab URLs (/clock, /focus, /photos, /settings, /miniapps) with Back button support, refreshed fullscreen faces, shared uiOffscreen buffer, 1.5 s save debounce, and DELETE /api/notify."
+    "Version 1.28.0 (beta): faster, safer, with 8 languages, moon phase, barometric pressure and 4 new miniapps.",
+    "LittleFS v2.11.3 with /.l2 guard against accidental formatting, automatic corruption recovery on boot, AnimatedGIF-LowMem (−3.3 KB/frame) and once-per-boot GIF validation.",
+    "Performance and structure: dynamic 80/160 MHz CPU, TFT sleep, 512 B streaming on GET /, lower static RAM (~35.6 KB) and OTA closing .local and Alexa listeners during upload.",
+    "Languages: Portuguese and Spanish accents (including the Outfit font), tighter French labels and a new downloadable screen language pack engine (Chinese and Korean in beta).",
+    "Hardened HTTP parsing (ws_parse), Alexa CSRF check, weather SSRF checks, stats import validation and X-SmallTV required on /api/wifiscan?go=1.",
+    "Panel improvements: dark Wi-Fi portal with up to 3 saved networks, skeletons and 8×8 LQIP blur-up, backup restore fetching from the miniapp store, live OTA progress and incomplete-backup warning.",
+    "New face data and gallery: ISO week ({WK}), moon phase ({time.moon}), illumination ({time.illum}) and pressure ({PRESS}) with Barometer & Moon and Lunar Night faces, plus Fireplace, New Year, Cafe, Train, Golden Lantern, Dancheong and the Social, Air & Sun, Calendar and Rates miniapps."
   ],
   "es": [
-    "Sistema de archivos actualizado a LittleFS v2.11.3, con menor uso de RAM y flash y recuperación automática en el arranque manteniendo ajustes e historial.",
-    "Decodificador AnimatedGIF-LowMem en el álbum: ahorra 3,3 KB de RAM por fotograma GIF conservando todas las comprobaciones de seguridad.",
-    "Nuevo portal cautivo Wi-Fi (192.168.4.1) con el diseño oscuro del panel web y soporte completo para conservar y alternar hasta 3 redes Wi-Fi guardadas al arrancar, en el panel y en el portal.",
-    "Carga fluida en el panel: las miniaturas de fotos, GIF y esferas muestran un esqueleto animado sin iconos rotos mientras cargan.",
-    "Tomatito animado en la esfera Tomate (con paraguas bajo la lluvia) y en su propia esfera animada de la galería (día, meta, lluvia y noche).",
-    "Progreso en vivo durante OTA, pestañas con URL propia (/clock, /focus, /photos, /settings, /miniapps) para el botón Atrás, esferas renovadas, búfer uiOffscreen, espera de 1,5 s al guardar y DELETE /api/notify."
+    "Versión 1.28.0 (beta): más rápida, más segura, con 8 idiomas, fase lunar, presión atmosférica y 4 nuevos miniapps.",
+    "LittleFS v2.11.3 con marca /.l2 contra formateo indebido, recuperación automática al arrancar, AnimatedGIF-LowMem (−3,3 KB/fotograma) y verificación de GIF una vez por arranque.",
+    "Rendimiento y estructura: CPU dinámica 80/160 MHz, sleep del TFT, streaming de 512 B en GET /, menos RAM fija (~35,6 KB) y OTA cerrando escuchas de .local y Alexa durante la subida.",
+    "Idiomas: acentos en portugués y español (incluida la fuente Outfit), textos ajustados en francés y nuevo motor de paquetes descargables para la pantalla (chino y coreano en beta).",
+    "Seguridad reforzada en el parser HTTP (ws_parse), CSRF en Alexa, SSRF en clima, validación de historial y X-SmallTV obligatorio en /api/wifiscan?go=1.",
+    "Mejoras en el panel: portal Wi-Fi oscuro con hasta 3 redes guardadas, skeletons y LQIP 8×8, restauración buscando en la tienda de miniapps, progreso en vivo en OTA y aviso de copia incompleta.",
+    "Nuevos datos y galería: semana ISO ({WK}), fase lunar ({time.moon}), iluminación ({time.illum}) y presión ({PRESS}) con las esferas Barómetro y Luna y Noche lunar, además de Chimenea, Fin de Año, Cafetería, Tren, Linterna dorada, Dancheong y los miniapps Social, Aire y Sol, Agenda y Cotización."
   ]
 }

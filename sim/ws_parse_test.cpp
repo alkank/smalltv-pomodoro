@@ -328,6 +328,59 @@ static void c11_abort_pos_arquivo() {
   CONFERE(h.eventos.find('E') != std::string::npos && h.eventos.back() == 'A', "handler recebe ABORTED mesmo apos END (cancela eboot/temporarios)");
 }
 
+// ---- C12: campo sem nome seguido de outro prendia o _parseArgumentsPrivate (sem ler nada: o wsHang não vê, o alarme vê) ----
+static void c12_campo_sem_nome() {
+  for (const char* q : {"=a&b", "=&=&=", "a=1&=x&b=2", ";=;b", "&&=&&"}) {
+    novo();
+    WiFiClient c; Rec h; Srv s(h);
+    c.segs.push_back({0, std::string("GET /x?") + q + " HTTP/1.1\r\nHost: 192.168.0.9\r\n\r\n"});
+    alarm(5);
+    CONFERE(s.parse(c) == OK, "campo sem nome: a requisição termina");
+    alarm(0);
+    if (!strcmp(q, "a=1&=x&b=2")) CONFERE(s.nargs() == 2 && s.arg("a") == "1" && s.arg("b") == "2", "os campos com nome chegam, o sem nome não");
+  }
+  novo();
+  WiFiClient c; Rec h; Srv s(h);
+  c.segs.push_back({0, pedido("=a&b=2", "application/x-www-form-urlencoded")});
+  alarm(5);
+  CONFERE(s.parse(c) == OK && s.arg("b") == "2", "o mesmo no corpo de um POST");
+  alarm(0);
+}
+
+// ---- C13: um RequestArgument (24 B no ESP8266) por campo ----
+static void c13_campos_demais() {
+  auto lista = [](int n) { std::string t; for (int i = 0; i < n; i++) t += (i ? "&k" : "k") + std::to_string(i) + "=1"; return t; };
+  novo();
+  { WiFiClient c; Rec h; Srv s(h);
+    c.segs.push_back({0, pedido(lista(64), "application/x-www-form-urlencoded")});
+    CONFERE(s.parse(c) == OK && s.nargs() == 64 && s.arg("k63") == "1", "64 campos são aceitos"); }
+  { WiFiClient c; Rec h; Srv s(h);
+    std::string a; for (int i = 0; i < 2000; i++) a += "a&";
+    c.segs.push_back({0, pedido(a, "application/x-www-form-urlencoded")});
+    CONFERE(s.parse(c) == PARAR && s.nargs() == 0, "2000 campos: recusado sem alocar"); }
+  { WiFiClient c; Rec h; Srv s(h);
+    std::string a; for (int i = 0; i < 300; i++) a += "a;";
+    c.segs.push_back({0, "GET /x?" + a + " HTTP/1.1\r\nHost: 192.168.0.9\r\n\r\n"});
+    CONFERE(s.parse(c) == PARAR && s.nargs() == 0, "300 campos na URL: recusado"); }
+}
+
+// ---- C14: corpo comum gotejado ----
+static void c14_corpo_gotejado() {
+  novo();
+  { WiFiClient c; Rec h; Srv s(h);
+    c.segs.push_back({0, pedido("a", "application/x-www-form-urlencoded", B, "POST", 4000)});
+    for (int i = 1; i < 200; i++) c.segs.push_back({(uint32_t)i * 4000, "a"});
+    CONFERE(s.parse(c) == PARAR, "um byte a cada 4 s é recusado");
+    CONFERE(wsNow < 15000, "sem segurar o laço"); }
+  novo();
+  { WiFiClient c; Rec h; Srv s(h);
+    std::string corpo = "d=" + std::string(3000, '1');
+    c.segs.push_back({0, pedido(corpo.substr(0, 1000), "application/x-www-form-urlencoded", B, "POST", corpo.size())});
+    c.segs.push_back({4000, corpo.substr(1000, 1000)});
+    c.segs.push_back({7500, corpo.substr(2000)});
+    CONFERE(s.parse(c) == OK && s.arg("d").length() == 3000, "corpo legítimo em pedaços, com rede ruim, chega inteiro (7,5 s, duas pausas)"); }
+}
+
 int main(int argc, char** argv) {
   std::map<std::string, void (*)()> casos = {{"ok_arquivo_e_campo", ok_arquivo_e_campo}, {"ok_dois_arquivos", ok_dois_arquivos},
       {"ok_arquivo_grande_rapido", ok_arquivo_grande_rapido}, {"ok_lento_acima_taxa", ok_lento_acima_taxa},
@@ -335,7 +388,8 @@ int main(int argc, char** argv) {
       {"c2_valor_enorme", c2_valor_enorme}, {"c4_mudo", c4_mudo}, {"c4_fechado", c4_fechado}, {"c4_gotejamento", c4_gotejamento},
       {"c4_teto_total", c4_teto_total}, {"c3", c3}, {"c5", c5},
       {"c6_host_stale", c6_host_stale}, {"c7_hdr_enorme", c7_hdr_enorme}, {"c8_multipart_sem_upload", c8_multipart_sem_upload},
-      {"c9_postargs_stale", c9_postargs_stale}, {"c10_haveplain_oob", c10_haveplain_oob}, {"c11_abort_pos_arquivo", c11_abort_pos_arquivo}};
+      {"c9_postargs_stale", c9_postargs_stale}, {"c10_haveplain_oob", c10_haveplain_oob}, {"c11_abort_pos_arquivo", c11_abort_pos_arquivo},
+      {"c12_campo_sem_nome", c12_campo_sem_nome}, {"c13_campos_demais", c13_campos_demais}, {"c14_corpo_gotejado", c14_corpo_gotejado}};
   std::string quer = argc > 1 ? argv[1] : "todos";
   for (auto& k : casos) {
     if (quer != "todos" && quer != k.first) continue;

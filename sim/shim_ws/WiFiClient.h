@@ -61,6 +61,7 @@ struct WiFiClient {
       }
       d.s += (char)c;
       n++;
+      t0 = wsNow;  // StreamSend.cpp: timedOut.reset() a cada byte (o prazo é entre um byte e outro, não o total)
     }
     return n;
   }

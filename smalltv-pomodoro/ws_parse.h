@@ -1,16 +1,19 @@
 // ws_parse.h — o analisador de requisições do ESP8266WebServer (core 3.1.2) com limites.
 //
 // Por quê: o `Parsing-impl.h` do core roda dentro do `handleClient`, antes de qualquer guarda (hostOk, panelOk, senha),
-// e tem quatro defeitos que um vizinho na rede explora sem login:
+// e tem defeitos que um vizinho na rede explora sem login:
 //  C1  multipart com mais de 32 campos comuns escreve além do `_postArgs` (WEBSERVER_MAX_POST_ARGS) no heap;
 //  C2  multipart cortado com o cliente fechando o socket: os `while (1)` só saem ao ver o boundary e o laço principal
 //      nunca mais volta (tela, timer e Wi-Fi do portal param até o relógio ser religado);
 //  C3  corpo que não é multipart é lido inteiro em `String`, sem limite de Content-Length;
 //  C4  um byte antes de cada prazo de inatividade mantém o multipart preso, e uma recusa pode deixar o corpo sendo lido.
+//  C12 o _parseArgumentsPrivate nem sempre avança;
+//  C13 corpo com milhares de campos : 24 B por campo no heap, antes de qualquer guarda;
+//  C14 corpo comum com um byte antes de cada prazo de 5 s: o laço principal fica horas parado.
 // Também limita o tamanho do boundary (o core o copia para um array na pilha: boundary de milhares de bytes estoura a
 // pilha de 4 KB do laço).
 //
-// Como: especializações explícitas de três métodos de ESP8266WebServerTemplate<WiFiServer>. A especialização troca a
+// Como: especializações explícitas de quatro métodos de ESP8266WebServerTemplate<WiFiServer>. A especialização troca a
 // definição do template: a original deixa de ser compilada, então o custo é só o dos limites. Não mexe no core
 // instalado nem no compilar.sh. Cada mudança em relação ao core está marcada com "PATCH". O código é cópia do core
 // 3.1.2 (o sim/testes.sh confere o sha256 do Parsing-impl.h): em outro core a compilação para (#error), para alguém
@@ -27,7 +30,7 @@
 #include <ESP8266WebServer.h>
 
 #ifndef ARDUINO_ESP8266_RELEASE_3_1_2
-#error "ws_parse.h copia o Parsing-impl.h do core 3.1.2: revise a cópia contra o core novo (ou tire-a se ele já corrige C1-C5)"
+#error "ws_parse.h copia o Parsing-impl.h do core 3.1.2: revise a cópia contra o core novo (ou tire-a se ele já corrige C1-C14)"
 #endif
 
 // Limites (bytes ou ms). Os formulários do painel mandam arquivos em multipart (face, painel, foto, firmware) e o
@@ -36,6 +39,8 @@
 #define WS_IDLE_MS 10000UL     // sem receber nenhum byte por tanto tempo: larga a requisição
 #define WS_FORM_MAX 4096       // multipart: cabeçalhos das partes e campos comuns (os arquivos não contam)
 #define WS_BODY_MAX 4096       // corpo que não é multipart (POST urlencoded, JSON do Alexa)
+#define WS_ARGS_MAX 64         // campos por requisição (24 B cada); a restauração do backup manda a configuração inteira, perto de 50
+#define WS_BODY_MS 10000UL     // prazo total do corpo que não é multipart (cabe num pacote ou poucos)
 #define WS_BOUNDARY_MAX 80     // o RFC 2046 limita o boundary a 70
 #define WS_LINE_MAX 768        // limite por linha (request line, header e linha de cabeçalho multipart)
 #define WS_HDR_MAX 32          // máximo de cabeçalhos HTTP por requisição
@@ -80,6 +85,69 @@ static bool wsReadLine(ClientType& client, String& out, size_t maxLen, uint32_t 
         (formReceived && wsFormExpired(formStarted, *formReceived))) return false;
     yield();
   }
+}
+
+// Corpo que não é multipart: além do prazo sem bytes, um prazo total (WS_BODY_MS).
+template <typename ClientType>
+static bool wsReadBody(ClientType& client, String& out, uint32_t len) {
+  out.reserve(len);
+  const uint32_t started = millis();
+  uint32_t last = started;
+  while (out.length() < len) {
+    int ch = client.read();
+    if (ch >= 0) {
+      last = millis();
+      const size_t had = out.length();
+      out += (char)ch;
+      if (out.length() == had) return false;  // sem memória
+    } else {
+      if (!client.connected() || (uint32_t)(millis() - last) >= HTTP_MAX_POST_WAIT) return false;
+      yield();
+    }
+    if (out.length() < len && (uint32_t)(millis() - started) >= WS_BODY_MS) return false;
+  }
+  return true;
+}
+
+// Conta os separadores, não os campos: é o máximo de campos que podem sair dali, sem alocar nada.
+static bool wsTooManyArgs(const String& s) {
+  uint32_t n = 1;
+  for (size_t i = 0; i < s.length(); i++)
+    if ((s[i] == '&' || s[i] == ';') && ++n > WS_ARGS_MAX) return true;
+  return false;
+}
+
+// Antes de _parseRequest: a especialização precisa vir antes do primeiro uso (_parseArguments).
+template <>
+inline int ESP8266WebServerTemplate<WiFiServer>::_parseArgumentsPrivate(
+    const String& data, std::function<void(String&, String&, const String&, int, int, int, int)> handler) {
+  size_t pos = 0;
+  int arg_total = 0;
+  while (true) {
+    // skip empty expression
+    while (data[pos] == '&' || data[pos] == ';')
+      if (++pos >= data.length()) break;
+
+    // locate separators
+    int equal_index = data.indexOf('=', pos);
+    int key_end_pos = equal_index;
+    int next_index = data.indexOf('&', pos);
+    int next_index2 = data.indexOf(';', pos);
+    if ((next_index == -1) || (next_index2 != -1 && next_index2 < next_index)) next_index = next_index2;
+    if ((key_end_pos == -1) || ((key_end_pos > next_index) && (next_index != -1))) key_end_pos = next_index;
+    if (key_end_pos == -1) key_end_pos = data.length();
+
+    // handle key/value
+    if ((int)pos < key_end_pos) {
+      RequestArgument& arg = _currentArgs[arg_total];
+      handler(arg.key, arg.value, data, equal_index, pos, key_end_pos, next_index);
+      ++arg_total;
+    }
+
+    if (next_index == -1) break;
+    pos = next_index + 1;  // PATCH C12: avança sempre, com ou sem nome
+  }
+  return arg_total;
 }
 
 template <>
@@ -398,9 +466,7 @@ inline ESP8266WebServerTemplate<WiFiServer>::ClientFuture ESP8266WebServerTempla
     String plainBuf;
     if (   !isForm
         && // read content into plainBuf
-           (   !readBytesWithTimeout<WiFiServer>(client, contentLength, plainBuf, HTTP_MAX_POST_WAIT)
-            || (plainBuf.length() < contentLength)
-           )
+           !wsReadBody(client, plainBuf, contentLength)  // PATCH C14: o core só tinha prazo entre um byte e outro
        )
     {
         return CLIENT_MUST_STOP;
@@ -414,6 +480,7 @@ inline ESP8266WebServerTemplate<WiFiServer>::ClientFuture ESP8266WebServerTempla
         searchStr += plainBuf;
     }
 
+    if (wsTooManyArgs(searchStr)) return CLIENT_MUST_STOP;  // PATCH C13
     // parse searchStr for key/value pairs
     _parseArguments(searchStr);
 
@@ -459,6 +526,7 @@ inline ESP8266WebServerTemplate<WiFiServer>::ClientFuture ESP8266WebServerTempla
         _keepAlive = headerValue.equalsIgnoreCase(F("keep-alive"));
       }
     }
+    if (wsTooManyArgs(searchStr)) return CLIENT_MUST_STOP;  // PATCH C13
     _parseArguments(searchStr);
   }
   client.flush();

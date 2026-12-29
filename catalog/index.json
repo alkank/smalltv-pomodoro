@@ -2,6 +2,70 @@
   "format": 1,
   "faces": [
     {
+      "id": "virada",
+      "name": "Virada na praia",
+      "author": "davicorrea0",
+      "desc": "Fogos sobre a baía, com veleiro, coqueiro e dois gatos na areia",
+      "name_en": "New Year's Eve",
+      "desc_en": "Fireworks over the bay, with a sailboat, a palm tree and two cats on the sand",
+      "file": "virada.json",
+      "preview": "virada.png",
+      "anim": "virada.gif",
+      "size": 20689,
+      "fw": "1.26.0",
+      "tags": [
+        "pixel"
+      ]
+    },
+    {
+      "id": "lareira",
+      "name": "Lareira de Natal",
+      "author": "davicorrea0",
+      "desc": "A noite de Natal dentro de casa: lareira acesa, meias, árvore com luzes e o gato dormindo no tapete",
+      "name_en": "Christmas fireplace",
+      "desc_en": "Christmas Eve indoors: a lit fireplace, stockings, a glowing tree and the cat asleep on the rug",
+      "file": "lareira.json",
+      "preview": "lareira.png",
+      "anim": "lareira.gif",
+      "size": 11282,
+      "fw": "1.26.0",
+      "tags": [
+        "pixel"
+      ]
+    },
+    {
+      "id": "trem",
+      "name": "Trem ao entardecer",
+      "author": "davicorrea0",
+      "desc": "Uma locomotiva a vapor cruza o viaduto ao pôr do sol, e o gato assiste do morro",
+      "name_en": "Evening train",
+      "desc_en": "A steam train crosses the viaduct at sunset while the cat watches from the hill",
+      "file": "trem.json",
+      "preview": "trem.png",
+      "anim": "trem.gif",
+      "size": 9908,
+      "fw": "1.26.0",
+      "tags": [
+        "pixel"
+      ]
+    },
+    {
+      "id": "cafeteria",
+      "name": "Cafeteria na chuva",
+      "author": "davicorrea0",
+      "desc": "Uma cafeteria acesa numa noite de chuva, com o gato olhando pela vitrine",
+      "name_en": "Rainy café",
+      "desc_en": "A glowing café on a rainy night, with the cat looking out of the window",
+      "file": "cafeteria.json",
+      "preview": "cafeteria.png",
+      "anim": "cafeteria.gif",
+      "size": 8419,
+      "fw": "1.26.0",
+      "tags": [
+        "pixel"
+      ]
+    },
+    {
       "id": "tomate-pulando",
       "name": "Tomate Pulando",
       "author": "davicorrea0",

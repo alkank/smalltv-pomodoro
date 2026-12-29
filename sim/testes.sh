@@ -40,6 +40,7 @@ if [ -z "${GEN:-}" ]; then
   node idioma_test.cjs "$G/idioma.cpp"
   node telemetria_test.cjs "$G/telemetria.cpp"
   node state_cfg_test.cjs "$G/state_cfg.cpp"
+  node pressao_test.cjs "$G/pressao.cpp"
   node wifi_ip_test.cjs "$G/wifi_ip.cpp"
   node portal_retry_test.cjs "$G/portal_retry.cpp"
   node painel_etag_test.cjs "$G/painel_etag.cpp"
@@ -56,6 +57,7 @@ done
 g++ -std=c++17 -fsanitize=address,undefined -g -w wifi_fallback_test.cpp -o "$T/wifi_fallback"
 "$T/wifi_fallback"
 [ -n "${GEN:-}" ] || node wifi_conexao_fonte_test.cjs
+[ -n "${GEN:-}" ] || node idiomas_gerar_test.cjs  # gerador de idiomas: acentos pt/es da fonte da tela
 g++ -std=c++17 -fsanitize=address,undefined -g -w redes_salvas_test.cpp -o "$T/redes_salvas"
 "$T/redes_salvas"
 g++ -std=c++17 -fsanitize=address,undefined -g -w warm_test.cpp -o "$T/warm"
@@ -83,7 +85,7 @@ WSF="-std=c++17 -fsanitize=address,undefined -fno-sanitize=null -g -w -Ishim_ws 
 g++ $WSF -I../smalltv-pomodoro ws_parse_test.cpp -o "$T/ws_parse"
 "$T/ws_parse" todos
 g++ $WSF -DWS_UNPATCHED ws_parse_test.cpp -o "$T/ws_core"
-for c in c1 c2_fechado c2_mudo c2_lixo c2_valor_enorme c4_mudo c4_gotejamento c4_teto_total c3 c5 c6_host_stale c7_hdr_enorme c8_multipart_sem_upload; do
+for c in c1 c2_fechado c2_mudo c2_lixo c2_valor_enorme c4_mudo c4_gotejamento c4_teto_total c3 c5 c6_host_stale c7_hdr_enorme c8_multipart_sem_upload c9_postargs_stale c10_haveplain_oob c11_abort_pos_arquivo; do
   if "$T/ws_core" "$c" > "$T/ws_core.log" 2>&1; then echo "testes: o core SEM o remendo passou em $c: o teste não enxerga o defeito"; exit 1; fi
 done
 [ -n "${GEN:-}" ] || node pacote_ram_test.cjs  # pacote de mostrador × álbum e OTA: ligação entre as peças
@@ -97,6 +99,7 @@ g++ -std=c++17 -O2 -pthread -fsanitize=undefined,float-cast-overflow -fno-saniti
 "$T/trig"
 g++ -m32 -std=c++17 -fsanitize=address,undefined -g -w rodizio_test.cpp -o "$T/rodizio"
 "$T/rodizio"
+[ -n "${GEN:-}" ] || node alexa_json_test.cjs  # resposta da Alexa inteira e em JSON válido
 [ -n "${GEN:-}" ] || node ip_cache_test.cjs  # makeState sem toString() do IP a cada desenho
 [ -n "${GEN:-}" ] || node wifi_flash_test.cjs  # persistent do Wi-Fi só nas gravações de propósito (sem gravar a flash a cada ciclo)
 [ -n "${GEN:-}" ] || node faceinstall_test.cjs  # instalar mostrador por cima de outro: sem remove antes do rename
@@ -110,21 +113,26 @@ if [ ! -d "$GFX" ] || [ ! -d "$JSON" ]; then
 fi
 [ -d "$GFX" ] && [ -d "$JSON" ] || { echo "testes: Adafruit GFX e ArduinoJson não encontrados (defina GFX e JSON)"; exit 1; }
 FW=../smalltv-pomodoro
+g++ -std=c++17 -fsanitize=address,undefined -g -DARDUINOJSON_USE_DOUBLE=0 -I"$JSON" "$G/pressao.cpp" -o "$T/pressao"
+"$T/pressao"
 g++ -std=c++17 -fsanitize=address,undefined -g -O1 -w -DARDUINO=100 -DARDUINOJSON_USE_DOUBLE=0 -DARDUINOJSON_ENABLE_ARDUINO_STRING=0 -DARDUINOJSON_ENABLE_ARDUINO_STREAM=0 \
-  -DARDUINOJSON_ENABLE_ARDUINO_PRINT=0 -DARDUINOJSON_ENABLE_PROGMEM=0 -Ishim -I"$GFX" -I"$JSON" facepack_fuzz.cpp "$FW/facepack.cpp" "$FW/appdata.cpp" "$FW/ui.cpp" \
+  -DARDUINOJSON_ENABLE_ARDUINO_PRINT=0 -DARDUINOJSON_ENABLE_PROGMEM=0 -Ishim -I"$GFX" -I"$JSON" facepack_fuzz.cpp "$FW/facepack.cpp" "$FW/appdata.cpp" "$FW/ui.cpp" "$FW/lang_pack.cpp" \
   "$FW"/face_*.cpp "$FW/fonts.cpp" "$FW/src/qrcodegen/qrcodegen.cpp" "$GFX/Adafruit_GFX.cpp" -o "$T/facepack_fuzz"
 "$T/facepack_fuzz" ../faces "$N" apps-seeds ../docs/exemplos ../docs/idiomas
+# pacote de idioma da tela (lang_pack_core.h): pacote bom estragado de vários jeitos, lido inteiro quando passa
+mkdir -p out && node ../scripts/idioma-pacote.cjs zh out/lang-zh.pack > /dev/null || exit 1
+g++ -std=c++17 -fsanitize=address,undefined -g -O1 -w lang_pack_fuzz.cpp -o "$T/lang_pack_fuzz" && "$T/lang_pack_fuzz" out/lang-zh.pack "$((N * 10))" || exit 1
 # dados empurrados: POST /api/apps/data, {x.campo}, ttl na volta do millis, incremental x cheio, fuzz do parser
-g++ -std=c++17 -fsanitize=address,undefined -g -O1 -w -DARDUINO=100 -DARDUINOJSON_USE_DOUBLE=0 -DARDUINOJSON_ENABLE_ARDUINO_STRING=0 -DARDUINOJSON_ENABLE_ARDUINO_STREAM=0   -DARDUINOJSON_ENABLE_ARDUINO_PRINT=0 -DARDUINOJSON_ENABLE_PROGMEM=0 -Ishim -I"$GFX" -I"$JSON" appdata_test.cpp "$FW/facepack.cpp" "$FW/appdata.cpp" "$FW/ui.cpp"   "$FW"/face_*.cpp "$FW/fonts.cpp" "$FW/src/qrcodegen/qrcodegen.cpp" "$GFX/Adafruit_GFX.cpp" -o "$T/appdata_test"
+g++ -std=c++17 -fsanitize=address,undefined -g -O1 -w -DARDUINO=100 -DARDUINOJSON_USE_DOUBLE=0 -DARDUINOJSON_ENABLE_ARDUINO_STRING=0 -DARDUINOJSON_ENABLE_ARDUINO_STREAM=0   -DARDUINOJSON_ENABLE_ARDUINO_PRINT=0 -DARDUINOJSON_ENABLE_PROGMEM=0 -Ishim -I"$GFX" -I"$JSON" appdata_test.cpp "$FW/facepack.cpp" "$FW/appdata.cpp" "$FW/ui.cpp" "$FW/lang_pack.cpp"   "$FW"/face_*.cpp "$FW/fonts.cpp" "$FW/src/qrcodegen/qrcodegen.cpp" "$GFX/Adafruit_GFX.cpp" -o "$T/appdata_test"
 "$T/appdata_test" apps-seeds/bento-casa.json "$N"
 # pacote tokensmall (miniapps/tokensmall): campos empurrados pelo companheiro, "--" na janela sem leitura, incremental x cheio
-g++ -std=c++17 -fsanitize=address,undefined -g -O1 -w -DARDUINO=100 -DARDUINOJSON_USE_DOUBLE=0 -DARDUINOJSON_ENABLE_ARDUINO_STRING=0 -DARDUINOJSON_ENABLE_ARDUINO_STREAM=0   -DARDUINOJSON_ENABLE_ARDUINO_PRINT=0 -DARDUINOJSON_ENABLE_PROGMEM=0 -Ishim -I"$GFX" -I"$JSON" tokensmall_test.cpp "$FW/facepack.cpp" "$FW/appdata.cpp" "$FW/ui.cpp"   "$FW"/face_*.cpp "$FW/fonts.cpp" "$FW/src/qrcodegen/qrcodegen.cpp" "$GFX/Adafruit_GFX.cpp" -o "$T/tokensmall_test"
+g++ -std=c++17 -fsanitize=address,undefined -g -O1 -w -DARDUINO=100 -DARDUINOJSON_USE_DOUBLE=0 -DARDUINOJSON_ENABLE_ARDUINO_STRING=0 -DARDUINOJSON_ENABLE_ARDUINO_STREAM=0   -DARDUINOJSON_ENABLE_ARDUINO_PRINT=0 -DARDUINOJSON_ENABLE_PROGMEM=0 -Ishim -I"$GFX" -I"$JSON" tokensmall_test.cpp "$FW/facepack.cpp" "$FW/appdata.cpp" "$FW/ui.cpp" "$FW/lang_pack.cpp"   "$FW"/face_*.cpp "$FW/fonts.cpp" "$FW/src/qrcodegen/qrcodegen.cpp" "$GFX/Adafruit_GFX.cpp" -o "$T/tokensmall_test"
 "$T/tokensmall_test" apps-seeds/tokensmall.json
 # pacote tokensmall-arcade: mascotes animados (4 humores por assistente) que reagem so aos 6 campos do companheiro
-g++ -std=c++17 -fsanitize=address,undefined -g -O1 -w -DARDUINO=100 -DARDUINOJSON_ENABLE_ARDUINO_STRING=0 -DARDUINOJSON_ENABLE_ARDUINO_STREAM=0   -DARDUINOJSON_ENABLE_ARDUINO_PRINT=0 -DARDUINOJSON_ENABLE_PROGMEM=0 -Ishim -I"$GFX" -I"$JSON" tokensmall_arcade_test.cpp "$FW/facepack.cpp" "$FW/appdata.cpp" "$FW/ui.cpp"   "$FW"/face_*.cpp "$FW/fonts.cpp" "$FW/src/qrcodegen/qrcodegen.cpp" "$GFX/Adafruit_GFX.cpp" -o "$T/tokensmall_arcade_test"
+g++ -std=c++17 -fsanitize=address,undefined -g -O1 -w -DARDUINO=100 -DARDUINOJSON_ENABLE_ARDUINO_STRING=0 -DARDUINOJSON_ENABLE_ARDUINO_STREAM=0   -DARDUINOJSON_ENABLE_ARDUINO_PRINT=0 -DARDUINOJSON_ENABLE_PROGMEM=0 -Ishim -I"$GFX" -I"$JSON" tokensmall_arcade_test.cpp "$FW/facepack.cpp" "$FW/appdata.cpp" "$FW/ui.cpp" "$FW/lang_pack.cpp"   "$FW"/face_*.cpp "$FW/fonts.cpp" "$FW/src/qrcodegen/qrcodegen.cpp" "$GFX/Adafruit_GFX.cpp" -o "$T/tokensmall_arcade_test"
 "$T/tokensmall_arcade_test" apps-seeds/tokensmall-arcade.json miniapps-estados/tokensmall-arcade.json
 # pacotes de mascote grande (um por assistente, e as variacoes do Clawd): cada um le so os 3 campos do seu assistente
-g++ -std=c++17 -fsanitize=address,undefined -g -O1 -w -DARDUINO=100 -DARDUINOJSON_ENABLE_ARDUINO_STRING=0 -DARDUINOJSON_ENABLE_ARDUINO_STREAM=0   -DARDUINOJSON_ENABLE_ARDUINO_PRINT=0 -DARDUINOJSON_ENABLE_PROGMEM=0 -Ishim -I"$GFX" -I"$JSON" tokensmall_grande_test.cpp "$FW/facepack.cpp" "$FW/appdata.cpp" "$FW/ui.cpp"   "$FW"/face_*.cpp "$FW/fonts.cpp" "$FW/src/qrcodegen/qrcodegen.cpp" "$GFX/Adafruit_GFX.cpp" -o "$T/tokensmall_grande_test"
+g++ -std=c++17 -fsanitize=address,undefined -g -O1 -w -DARDUINO=100 -DARDUINOJSON_ENABLE_ARDUINO_STRING=0 -DARDUINOJSON_ENABLE_ARDUINO_STREAM=0   -DARDUINOJSON_ENABLE_ARDUINO_PRINT=0 -DARDUINOJSON_ENABLE_PROGMEM=0 -Ishim -I"$GFX" -I"$JSON" tokensmall_grande_test.cpp "$FW/facepack.cpp" "$FW/appdata.cpp" "$FW/ui.cpp" "$FW/lang_pack.cpp"   "$FW"/face_*.cpp "$FW/fonts.cpp" "$FW/src/qrcodegen/qrcodegen.cpp" "$GFX/Adafruit_GFX.cpp" -o "$T/tokensmall_grande_test"
 "$T/tokensmall_grande_test" apps-seeds/tokensmall-clawd.json miniapps-estados/tokensmall-clawd.json tk_c5,tk_c5r,tk_c7 tk_x5 "c:40,30,160,118"
 "$T/tokensmall_grande_test" apps-seeds/tokensmall-codex.json miniapps-estados/tokensmall-codex.json tk_x5,tk_x5r,tk_x7 tk_c5 "x:40,30,160,118"
 "$T/tokensmall_grande_test" apps-seeds/tokensmall-clawd-mesa.json miniapps-estados/tokensmall-clawd-mesa.json tk_c5,tk_c5r,tk_c7 tk_x5 "c:40,30,160,118"

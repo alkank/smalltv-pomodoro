@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #define UI_ASSET_LIST  // assets.h inclui a lista com o nome de cada asset (para a folha de prévia)
 #include "../smalltv-pomodoro/ui_kit.h"
+#include "../smalltv-pomodoro/lang_pack.h"
 #include "../smalltv-pomodoro/utf8_pixel.h"
 #include "../smalltv-pomodoro/assets.h"
 #include "../smalltv-pomodoro/facepack.h"
@@ -17,6 +18,13 @@
 #include "../smalltv-pomodoro/warm.h"
 #include <chrono>
 #include <dirent.h>
+#include <sys/stat.h>
+#ifdef _WIN32
+#include <direct.h>
+static void simMkdir(const char *p) { _mkdir(p); }
+#else
+static void simMkdir(const char *p) { mkdir(p, 0755); }
+#endif
 #include <vector>
 #include <string>
 #include <set>
@@ -485,6 +493,27 @@ static int testPackages(const UiState &pomo) {
     UiState st = base(14, 37, 24);
     st.theme = THEME_PACK;
     shot(name, st, false);
+    {  // prévias traduzidas do pacote: grava só quando os pixels diferem do padrão (pt)
+      static Frame refP, langP;
+      uiBegin(&refP);
+      uiRenderClock(st);
+      static const char *const PL[5] = {"en", "es", "de", "ru", "fr"};
+      for (uint8_t l = 1; l <= 5; l++) {
+        uiSetLang(l);
+        uiBegin(&langP);
+        uiRenderClock(st);
+        if (memcmp(langP.px, refP.px, sizeof refP.px) != 0) {
+          char dirP[64], outP[128];
+          simMkdir("out/i18n");
+          snprintf(dirP, sizeof dirP, "out/i18n/%s", PL[l - 1]);
+          simMkdir(dirP);
+          snprintf(outP, sizeof outP, "%s/%s.raw", dirP, name);
+          FILE *of = fopen(outP, "wb");
+          if (of) { fwrite(langP.px, 2, 240 * 240, of); fclose(of); }
+        }
+      }
+      uiSetLang(0);
+    }
     if (strstr(buf, "\"frames\"") || strstr(buf, "\"glow\"")) {  // sprite animado: alguns quadros da animação para conferir
       for (int k = 1; k <= 3; k++) {
         char fn[64];
@@ -955,9 +984,10 @@ static int testAlemao() {
     if (!facePackLoad((char *)t.c_str(), t.size(), err, sizeof err)) { printf("alemao tamanhos FALHOU: %s\n", err); fails++; }
     else { UiState st = base(14, 37, 0); st.theme = THEME_PACK; shot("idioma-de-tamanhos", st, false); facePackUnload(); }
   }
-  {  // o que o cp437(true) protege: cada letra tem de sair com o glifo CP437 certo da fonte 5x7 (ß = 0xE1, não 0xE2)
-    struct { const char *utf8; uint8_t cp; } casos[] = {{"\xC3\xA4", 0x84}, {"\xC3\xB6", 0x94}, {"\xC3\xBC", 0x81}, {"\xC3\x84", 0x8E},
-                                                         {"\xC3\x96", 0x99}, {"\xC3\x9C", 0x9A}, {"\xC3\x9F", 0xE1}, {"u\xCC\x88", 0x81}};
+  {  // o que o cp437(true) protege: cada letra tem de sair com o glifo CP437 certo da fonte 5x7 (ß = 0xE1, não 0xE2);
+     // Ä Ö Ü são a letra inteira na célula (o trema fica acima dela)
+    struct { const char *utf8; uint8_t cp; } casos[] = {{"\xC3\xA4", 0x84}, {"\xC3\xB6", 0x94}, {"\xC3\xBC", 0x81}, {"\xC3\x84", 'A'},
+                                                         {"\xC3\x96", 'O'}, {"\xC3\x9C", 'U'}, {"\xC3\x9F", 0xE1}, {"u\xCC\x88", 0x81}};
     std::string js = "{\"format\":2,\"bg\":\"#000000\",\"layers\":[";
     for (int i = 0; i < 8; i++)
       js += std::string(i ? "," : "") + "{\"type\":\"text\",\"x\":" + std::to_string(10 + 12 * i) + ",\"y\":10,\"font\":\"pixel\",\"size\":1,\"color\":\"#ffffff\",\"text\":\"" + casos[i].utf8 + "\"}";
@@ -1466,9 +1496,11 @@ static int testGlifosTextoUtf8() {
   int fails = 0;
   struct Caso { const char *utf8; uint16_t glifo; } casos[] = {
     {"\xC3\xA4", 0x84}, {"\xC3\xB6", 0x94}, {"\xC3\xBC", 0x81}, {"\xC3\x9F", 0xE1},
-    {"\xC3\x84", 0x8E}, {"\xC3\x96", 0x99}, {"\xC3\x9C", 0x9A}, {"\xD0\x90", 0x100},
-    {"\xC3\xA9", 0x82}, {"\xC3\x87", 0x80}, {"\xC3\x80", UTF8_LAT}, {"\xC3\x83", UTF8_LAT + 3},
-    {"\xC3\xA3", UTF8_LAT + 18}, {"\xC3\xA7", UTF8_LAT + 20}
+    {"\xC3\x84", UTF8_LAT + 22}, {"\xC3\x96", UTF8_LAT + 23}, {"\xC3\x9C", UTF8_LAT + 24}, {"\xD0\x90", 0x100},
+    {"\xC3\xA9", 0x82}, {"\xC3\x87", 0x80}, {"\xC3\x80", UTF8_LAT}, {"\xC3\x83", UTF8_LAT + 3}, {"\xC3\x89", UTF8_LAT + 21},
+    {"\xC3\x91", UTF8_LAT + 25},
+    {"\xC3\xA3", UTF8_LAT + 18}, {"\xC3\xA7", UTF8_LAT + 20}, {"\xC2\xBF", 0xA8}, {"\xC2\xA1", 0xAD},
+    {"\xC2\xBA", 0xA7}, {"\xC2\xAA", 0xA6}
   };
   const uint16_t cor = uiRgb(243, 231, 201);
   for (int sz = 1; sz <= 2; sz++)
@@ -1654,6 +1686,108 @@ static int testOrdemDataMundo() {
   return fails;
 }
 
+// Pacote de idioma (idioma 6, lang_pack.h) com o pacote chinês gerado pelo build.sh: dias, meses, data na ordem
+// do pacote, textos, especificadores de printf iguais aos do inglês, e as telas em chinês para conferir a olho.
+extern const char *langPackSimFile;
+static void telasPacote(const char *code) {  // out/idioma-<code>-*.raw: os mostradores embutidos, a matriz e o pomodoro
+  char nome[64];
+  for (size_t i = 0; i < sizeof TEMAS_IDIOMA / sizeof TEMAS_IDIOMA[0]; i++) {
+    UiState st = base(14, 37, 25);
+    st.now.tm_mon = 11; st.now.tm_mday = 16; st.now.tm_wday = 3; st.theme = TEMAS_IDIOMA[i];
+    snprintf(nome, sizeof nome, "idioma-%s-%s", code, NOMES_IDIOMA[i]);
+    shot(nome, st, false);
+  }
+  UiState m = base(14, 37, 25);
+  m.now.tm_mon = 11; m.now.tm_mday = 16; m.now.tm_wday = 3; m.theme = THEME_MATRIX;
+  snprintf(nome, sizeof nome, "idioma-%s-matriz", code);
+  shot(nome, m, false);
+  UiState p = m;
+  p.phase = PH_WORK; p.running = true; p.totalMs = 25 * 60000; p.remainingMs = 10 * 60000 + 12000; p.cycleDone = 2;
+  p.sessionFoci = 1; p.sessionCycles = 3;
+  snprintf(nome, sizeof nome, "idioma-%s-pomo-foco", code);
+  shot(nome, p, true);
+  UiState q = p;
+  q.phase = PH_LONG; q.totalMs = 15 * 60000; q.remainingMs = 14 * 60000; q.cycleDone = 4;
+  snprintf(nome, sizeof nome, "idioma-%s-pomo-pausa-longa", code);
+  shot(nome, q, true);
+}
+// Mostrador da galeria com o pacote ativo: {WD}/{MON} na fonte pixel saem no idioma do pacote (ideogramas na faixa
+// de 12 px, o latim no meio dela). Incremental igual ao desenho do zero.
+static int galeriaPacote(const char *code) {
+  std::string js = R"({"format":2,"bg":"#081018","layers":[)"
+                   R"({"type":"text","x":120,"y":40,"font":"pixel","size":1,"align":"center","color":"#9fb3c8","text":"{WD} {DD} {MON}"},)"
+                   R"({"type":"text","x":120,"y":70,"font":"pixel","size":2,"align":"center","color":"#ffffff","text":"{WD} {DD} {MON}"},)"
+                   R"({"type":"text","x":120,"y":110,"font":"pixel","size":3,"align":"center","color":"#ffb04a","text":"{WD}"},)"
+                   R"({"type":"text","x":120,"y":170,"font":"pixel","size":1,"align":"center","color":"#7fd1ff","text":"23\u00b0 {WD} 14:37"}]})";
+  char err[96] = "";
+  if (!facePackLoad((char *)js.c_str(), js.size(), err, sizeof err)) {
+    printf("galeria com pacote de idioma FALHOU ao carregar: %s\n", err);
+    return 1;
+  }
+  UiState st = base(14, 37, 0);
+  st.theme = THEME_PACK; st.now.tm_mon = 11; st.now.tm_mday = 16; st.now.tm_wday = 3;
+  Frame *inc = new Frame(), *fresh = new Frame();
+  uiBegin(inc);
+  facePackRender(st, true);
+  st.now.tm_mday++; st.now.tm_wday++;
+  facePackRender(st, false);
+  uiBegin(fresh);
+  facePackRender(st, true);
+  const int fails = memcmp(inc->px, fresh->px, sizeof inc->px) != 0;
+  if (fails) printf("galeria com pacote %s FALHOU no incremental\n", code);
+  char nome[64];
+  snprintf(nome, sizeof nome, "idioma-%s-galeria", code);
+  save(*fresh, nome);
+  delete inc;
+  delete fresh;
+  facePackUnload();
+  return fails;
+}
+static int testPacoteIdioma() {
+  int fails = 0;
+  langPackSimFile = "out/lang-zh.pack";
+  if (!langPackOpen()) {
+    printf("pacote de idioma: out/lang-zh.pack não abriu\n");
+    return 1;
+  }
+  uiSetLang(LANG_PACK);
+  fails += uiLang != LANG_PACK || strcmp(WD[3], u8"周三") || strcmp(MO[11], u8"12月") || strcmp(langPackCode(), "zh");
+  fails += strcmp(tr("FOCO", "FOCUS", "FOCO"), u8"专注") != 0;
+  fails += strcmp(trP(PSTR("PT"), PSTR("EN"), PSTR("ES")), "EN") != 0;  // sem tradução: inglês
+  {
+    UiState st = base(14, 37, 25);
+    st.now.tm_mon = 11; st.now.tm_mday = 16; st.now.tm_wday = 3;
+    char d[24];
+    dateLabel(st, d, sizeof d);
+    fails += strcmp(d, u8"12月16日 周三") != 0;
+  }
+  // ideograma: 12 px no tamanho 1 e 2, 24 px do 3 em diante; latim segue 6*sz
+  fails += textW(u8"专注", 1) != 24 || textW(u8"专注", 3) != 48 || textW(u8"A专", 2) != 24 || textW(u8"专A", 2) != 22;
+  // estado do sanitizer: texto com caractere sem glifo desenha a caixa, sem ler fora
+  {
+    Frame f;
+    uiBegin(&f);
+    text(0, 0, 2, uiRgb(255, 255, 255), u8"\u4E01\uFFFF\u0800");
+  }
+  telasPacote("zh");
+  fails += galeriaPacote("zh");
+  langPackSimFile = "out/lang-ko.pack";  // coreano: outro pacote, o mesmo firmware
+  if (!langPackOpen()) {
+    printf("pacote de idioma: out/lang-ko.pack não abriu\n");
+    return fails + 1;
+  }
+  uiSetLang(LANG_PACK);
+  fails += strcmp(WD[3], u8"수") || strcmp(MO[11], u8"12월") || strcmp(langPackCode(), "ko") || strcmp(tr("FOCO", "FOCUS", "FOCO"), u8"집중");
+  telasPacote("ko");
+  fails += galeriaPacote("ko");
+  langPackClose();
+  uiSetLang(LANG_PACK);  // fechado: inglês
+  fails += uiLang != 1;
+  langPackSimFile = nullptr;
+  if (fails) printf("pacote de idioma FALHOU (%d)\n", fails);
+  return fails;
+}
+
 static int testIdiomaTela() {
   int fails = 0;
   const uint8_t lang = uiLang;
@@ -1680,9 +1814,21 @@ static int testIdiomaTela() {
     fails += strcmp(WD[1], dias[l]) || strcmp(MO[2], meses[l]);
   }
   uiSetLang(5);
-  fails += uiLang != 5 || strcmp(WD[1], "LUN") || strcmp(MO[1], "FEV") || strcmp(MO[7], "AOU") || strcmp(trP(PSTR("PT"), PSTR("EN"), PSTR("ES")), "EN");
-  uiSetLang(6);
+  fails += uiLang != 5 || strcmp(WD[1], "LUN") || strcmp(MO[1], u8"FÉV") || strcmp(MO[7], u8"AOÛ") || strcmp(trP(PSTR("PT"), PSTR("EN"), PSTR("ES")), "EN");
+  uiSetLang(7);
   fails += uiLang != 0 || strcmp(WD[1], "SEG") || strcmp(MO[3], "ABR") || strcmp(trP(PSTR("PT"), PSTR("EN"), PSTR("ES")), "PT");
+  uiSetLang(6);  // pacote de idioma sem o arquivo: inglês
+  fails += uiLang != 1 || strcmp(WD[1], "MON") || strcmp(MO[3], "APR") || strcmp(trP(PSTR("PT"), PSTR("EN"), PSTR("ES")), "EN");
+  {  // formatacao segura de templates (CodeQL: sem passar string externa para snprintf)
+    char fb[32];
+    trFmtU(fb, sizeof fb, "t %u %n %s %x %%", 7);
+    fails += strcmp(fb, "t 7 %n %s %x %") != 0;
+    trFmtHHMM(fb, sizeof fb, "fim %02d:%02d", 9, 5);
+    fails += strcmp(fb, "fim 09:05") != 0;
+    trFmtUSS(fb, sizeof fb, "%u %s %s", 2, "focos", "10.0.0.1");
+    fails += strcmp(fb, "2 focos 10.0.0.1") != 0;
+  }
+  fails += testPacoteIdioma();
 
   {  // sequências cortadas e bytes soltos: o sanitizer acusa qualquer leitura fora da string
     const char c3[] = {(char)0xC3, 0}, d0[] = {(char)0xD0, 0};
@@ -1729,6 +1875,158 @@ static bool utf8Valido(const char *texto) {
   return true;
 }
 
+// Acentos do português e do espanhol na tela: o texto acentuado ocupa a mesma largura que o sem acento, mas os pixels
+// mudam (o sinal aparece), e ¿ ¡ º ª saem da CP437. Grava as telas acentos-<idioma>-* para a prévia em pt, es, fr e de.
+static int testAcentosTela() {
+  int fails = 0;
+  const uint8_t lang = uiLang;
+  const uint16_t cor = uiRgb(243, 231, 201);
+  struct Par { const char *com, *sem; } pares[] = {
+    {u8"Previsão", "Previsao"}, {u8"RECUPERAÇÃO", "RECUPERACAO"}, {u8"PRONÓSTICO", "PRONOSTICO"},
+    {u8"relógio", "relogio"}, {u8"SÁB MIÉ", "SAB MIE"}, {u8"o 1º", "o 1o"}, {u8"¿Borrar?", " Borrar?"}, {u8"¡meta!", " meta!"},
+  };
+  for (const Par &p : pares) {
+    Frame a, b;
+    uiBegin(&a); text(10, 10, 2, cor, p.com);
+    uiBegin(&b); text(10, 10, 2, cor, p.sem);
+    if (textW(p.com, 2) != textW(p.sem, 2) || !memcmp(a.px, b.px, sizeof a.px)) {
+      printf("acento %s FALHOU\n", p.sem);
+      fails++;
+    }
+  }
+  // o sinal da maiúscula fica acima da célula: virar de SÁB 28 FÉV 23:59 para DOM 01 MAR 00:00 no mesmo quadro não
+  // pode deixar resto. O inglês (sem acento) vem primeiro e serve de controle: o que difere nele não é do acento.
+  // além dos temas da troca de idioma, Matriz e Palavras, que têm a barra de status com o dia
+  static bool controle[240 * 240];
+  const size_t nTemas = sizeof TEMAS_IDIOMA / sizeof TEMAS_IDIOMA[0];
+  for (size_t t = 0; t < nTemas + 2; t++)
+    for (uint8_t l : {1, 0, 2, 3, 5}) {
+      uiSetLang(l);
+      UiState antes = base(23, 59, 30), depois = base(0, 0, 0);
+      antes.theme = depois.theme = t < nTemas ? TEMAS_IDIOMA[t] : t == nTemas ? THEME_MATRIX : THEME_WORDS;
+      antes.now.tm_wday = 6; antes.now.tm_mon = 1; antes.now.tm_mday = 28;
+      depois.now.tm_wday = 0; depois.now.tm_mon = 2; depois.now.tm_mday = 1;
+      Frame *inc = new Frame(), *novo = new Frame();
+      uiBegin(inc); uiInvalidate(); uiRenderClock(antes); uiRenderClock(depois);
+      uiBegin(novo); uiInvalidate(); uiRenderClock(depois);
+      int dif = 0, x0 = 240, y0 = 240, x1 = -1, y1 = -1;
+      for (int i = 0; i < 240 * 240; i++) {
+        if (l == 1) controle[i] = inc->px[i] != novo->px[i];
+        else if (inc->px[i] != novo->px[i] && !controle[i]) {
+          dif++;
+          int x = i % 240, y = i / 240;
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+      }
+      if (dif) { printf("resto de acento %s idioma %d: %d pixels em x %d..%d y %d..%d FALHOU\n",
+                     t < nTemas ? NOMES_IDIOMA[t] : t == nTemas ? "matriz" : "palavras", l, dif, x0, x1, y0, y1); fails++; }
+      delete inc; delete novo;
+    }
+  // Outfit (fonte vetorial): mesma largura da letra base, sinal visível e nada fora da caixa y..y+h; o sinal de uma
+  // maiúscula (alto) pode subir até 125/720 da altura acima de y, e o que só tem minúscula não sobe nada
+  struct Par2 { const char *com, *sem; bool alto; } outfit[] = {
+    {u8"São Paulo", "Sao Paulo", false}, {u8"SÁB", "SAB", true}, {u8"Bogotá", "Bogota", false},
+    {u8"Zürich", "Zurich", false}, {u8"Évora", "Evora", true}, {u8"maçã", "maca", false}, {u8"naïf", "naif", false},
+    {u8"Île", "Ile", true}, {u8"CÔTE", "COTE", true}, {u8"Ñandú", "Nandu", true},
+  };
+  for (const Par2 &p : outfit)
+    for (int h : {14, 24}) {
+      Frame a, b;
+      uiBegin(&a); vecText(VF_OUTFIT_TXT, 10, 40, h, p.com, cor, 0);
+      uiBegin(&b); vecText(VF_OUTFIT_TXT, 10, 40, h, p.sem, cor, 0);
+      const int topo = 40 - (p.alto ? (125 * h + 719) / 720 : 0);
+      int fora = 0, acima = 0;
+      for (int y = 0; y < 240; y++)
+        for (int x = 0; x < 240; x++) {
+          if (a.px[y * 240 + x] && (y < topo || y >= 40 + h)) fora++;
+          if (a.px[y * 240 + x] && y < 40) acima++;
+        }
+      if (p.alto && !acima) fora++;  // a maiúscula com sinal tem de pôr o sinal acima da caixa
+      if (vecWidth(VF_OUTFIT_TXT, p.com, h) != vecWidth(VF_OUTFIT_TXT, p.sem, h) || !memcmp(a.px, b.px, sizeof a.px) || fora) {
+        printf("acento Outfit %s altura %d FALHOU (%d pixels fora da caixa)\n", p.sem, h, fora);
+        fails++;
+      }
+    }
+  {  // folha da Outfit: minúsculas e maiúsculas com cada sinal, em 3 alturas
+    Frame *f = new Frame();
+    uiBegin(f);
+    const char *linhas[] = {u8"á à â ã ä é ê í ï ó ô õ ú ü ç ñ", u8"Á À Â Ã Ä É Ê Í Ó Ô Õ Ú Ü Ç Ñ", u8"São Paulo  Bogotá",
+                            u8"Zürich  Évora  Île", u8"SÁB  MIÉ  PREVISÃO", u8"Pronóstico  maçã"};
+    const int alt[] = {18, 18, 24, 24, 20, 20};
+    int y = 6;
+    for (int i = 0; i < 6; i++) { vecText(VF_OUTFIT_TXT, 6, y, alt[i], linhas[i], cor, 0); y += alt[i] + 10; }
+    vecText(VF_OUTFIT_TXT, 6, y, 14, u8"Céu limpo  Garoa  Clima indisponível", cor, 0);
+    save(*f, "acentos-outfit");
+    delete f;
+  }
+
+  // Mundo: a linha do dia fica colada na moldura do mapa; o sinal de SÁB (pt) e MIÉ (es) precisa aparecer inteiro.
+  // SEG e LUN, sem sinal, servem de controle: acima das letras só o sinal pode diferir.
+  for (uint8_t l : {0, 2}) {
+    uiSetLang(l);
+    UiState com = base(14, 37, 25), sem = base(14, 37, 25);
+    com.theme = sem.theme = THEME_WORLD;
+    com.now.tm_wday = l == 0 ? 6 : 3; sem.now.tm_wday = 1;
+    Frame *a = new Frame(), *b = new Frame(), *solto = new Frame(), *liso = new Frame();
+    uiBegin(a); uiInvalidate(); uiRenderClock(com);
+    uiBegin(b); uiInvalidate(); uiRenderClock(sem);
+    uiBegin(solto); text(16, 121, 2, cor, l == 0 ? u8"SÁB" : u8"MIÉ");
+    uiBegin(liso); text(16, 121, 2, cor, l == 0 ? "SAB" : "MIE");
+    int visto = 0, esperado = 0;
+    for (int y = 100; y < 121; y++)
+      for (int x = 14; x < 54; x++) {
+        visto += a->px[y * 240 + x] != b->px[y * 240 + x];
+        esperado += solto->px[y * 240 + x] != liso->px[y * 240 + x];
+      }
+    if (!esperado || visto != esperado) { printf("mundo: sinal do dia cortado no idioma %d (%d de %d pixels) FALHOU\n", l, visto, esperado); fails++; }
+    delete a; delete b; delete solto; delete liso;
+  }
+
+  const uint8_t idiomas[] = {0, 2, 5, 3};
+  const char *sigla[] = {"pt", "es", "fr", "de"};
+  for (int i = 0; i < 4; i++) {
+    uiSetLang(idiomas[i]);
+    char nome[64];
+    UiState st = base(14, 37, 25);
+    st.now.tm_wday = 5; st.city = ""; st.theme = THEME_FORECAST;  // sexta: o 2º dia é sábado
+    snprintf(nome, sizeof nome, "acentos-%s-previsao", sigla[i]);
+    shot(nome, st, false);
+    st.city = u8"São Paulo"; st.theme = THEME_FORECAST_CARDS;
+    snprintf(nome, sizeof nome, "acentos-%s-previsao-cartoes", sigla[i]);
+    shot(nome, st, false);
+    st = base(14, 37, 25);
+    st.now.tm_wday = 3; st.theme = THEME_ANALOG;  // quarta: MIÉ no espanhol
+    snprintf(nome, sizeof nome, "acentos-%s-analogico", sigla[i]);
+    shot(nome, st, false);
+    {  // sábado de fevereiro: SÁB, FÉV e o sinal acima da letra nos mostradores de data e dia da semana
+      const uint8_t temas[] = {THEME_FLIP, THEME_NEON, THEME_LCD, THEME_FORECAST_LCD, THEME_WORLD_WATCH, THEME_MATRIX, THEME_WORLD};
+      const char *nomes[] = {"flip", "neon", "lcd-retro", "previsao-lcd", "mundo-relogio", "matriz", "mundo"};
+      for (int k = 0; k < 7; k++) {
+        UiState sab = base(14, 37, 25);
+        sab.now.tm_wday = 6; sab.now.tm_mon = 1; sab.now.tm_mday = 28; sab.theme = temas[k];
+        snprintf(nome, sizeof nome, "acentos-%s-%s", sigla[i], nomes[k]);
+        shot(nome, sab, false);
+      }
+    }
+    st.theme = THEME_WEATHER; st.wx.ok = false; st.wx.fail = true;
+    snprintf(nome, sizeof nome, "acentos-%s-clima-indisponivel", sigla[i]);
+    shot(nome, st, false);
+    Frame *f = new Frame();
+    uiBegin(f);
+    uiUpdateFail();
+    snprintf(nome, sizeof nome, "acentos-%s-ota-falhou", sigla[i]);
+    save(*f, nome);
+    uiBegin(f);
+    uiWifiSetup("SmallTV-Recuperacao", "AbCd2345", "192.168.4.1", false, true);
+    snprintf(nome, sizeof nome, "acentos-%s-recuperacao", sigla[i]);
+    save(*f, nome);
+    delete f;
+  }
+  uiSetLang(lang);
+  printf("acentos na tela: %s (pt/es com sinal na mesma largura, ¿ ¡ º, sinais na Outfit dentro da caixa; telas acentos-pt/es/fr/de)\n", fails ? "FALHOU" : "ok");
+  return fails;
+}
+
 static int testTraducoes() {
   int fails = 0;
   const uint8_t lang = uiLang;
@@ -1754,7 +2052,7 @@ static int testTraducoes() {
   fails += !igual(tr("PAUSA", "BREAK", "PAUSA"), "PAUSE");
   fails += !igual(tr("Conectando Wi-Fi", "Connecting Wi-Fi", "Conectando Wi-Fi"), "Wi-Fi verbinden");
   fails += !igual(tr("Atualizar firmware", "Update firmware", "Actualizar firmware"), "Firmware aktualisieren");
-  fails += !igual(tr("GIF invalido", "Invalid GIF", "GIF no valido"), u8"GIF ungültig");
+  fails += !igual(tr("GIF inválido", "Invalid GIF", "GIF inválido"), u8"GIF ungültig");
   retorno = tr("__SEM_TR__", "FALLBACK", "ALTERNATIVA");
   fails += !igual(retorno, "FALLBACK");
 
@@ -1763,7 +2061,7 @@ static int testTraducoes() {
   fails += !igual(tr("PAUSA", "BREAK", "PAUSA"), u8"ПЕРЕРЫВ");
   fails += !igual(tr("Conectando Wi-Fi", "Connecting Wi-Fi", "Conectando Wi-Fi"), u8"Подключение Wi-Fi");
   fails += !igual(tr("Atualizar firmware", "Update firmware", "Actualizar firmware"), u8"Обновить прошивку");
-  fails += !igual(tr("GIF invalido", "Invalid GIF", "GIF no valido"), u8"Неверный GIF");
+  fails += !igual(tr("GIF inválido", "Invalid GIF", "GIF inválido"), u8"Неверный GIF");
   retorno = tr("__SEM_TR__", "FALLBACK", "ALTERNATIVA");
   fails += !igual(retorno, "FALLBACK");
 
@@ -1787,10 +2085,10 @@ static int testTraducoes() {
     uiBegin(f);
     uiWifiSetup("SmallTV-Pomodoro", "AbCd2345", "192.168.4.1", false, false);
     save(*f, l == 3 ? "idioma-de-msg-wifi" : "idioma-ru-msg-wifi");
-    uiError(tr("GIF invalido", "Invalid GIF", "GIF no valido"));
+    uiError(tr("GIF inválido", "Invalid GIF", "GIF inválido"));
     save(*f, l == 3 ? "idioma-de-msg-erro" : "idioma-ru-msg-erro");
     uiMessage(tr("Atualizar firmware", "Update firmware", "Actualizar firmware"),
-              tr("Envie o firmware pelo painel", "Upload firmware in the panel", "Envia firmware desde el panel"), "", "");
+              tr("Envie o firmware pelo painel", "Upload firmware in the panel", "Envía firmware desde el panel"), "", "");
     save(*f, l == 3 ? "idioma-de-msg-atualizacao" : "idioma-ru-msg-atualizacao");
     delete f;
   }
@@ -1953,13 +2251,32 @@ int main() {
     delete f;
   }
 
-  // ---- prévias da galeria do painel (docs/faces/face-N.png) ----
+  // ---- prévias da galeria do painel (docs/faces/face-N.png e out/i18n/<idioma>/face-N.raw) ----
+  simMkdir("out/i18n");
   for (int t = 0; t < THEME_COUNT; t++) {
     UiState g = t == THEME_ANALOG ? base(10, 9, 30) : base(14, 37, 24);
     g.theme = t;
     char n[16];
     snprintf(n, sizeof n, "face-%d", t);
     shot(n, g, false);
+    static Frame refF, langF;
+    uiBegin(&refF);
+    uiRenderClock(g);
+    static const char *const PL[5] = {"en", "es", "de", "ru", "fr"};
+    for (uint8_t l = 1; l <= 5; l++) {
+      uiSetLang(l);
+      uiBegin(&langF);
+      uiRenderClock(g);
+      if (memcmp(langF.px, refF.px, sizeof refF.px) != 0) {
+        char dirP[64], outP[128];
+        snprintf(dirP, sizeof dirP, "out/i18n/%s", PL[l - 1]);
+        simMkdir(dirP);
+        snprintf(outP, sizeof outP, "%s/face-%d.raw", dirP, t);
+        FILE *of = fopen(outP, "wb");
+        if (of) { fwrite(langF.px, 2, 240 * 240, of); fclose(of); }
+      }
+    }
+    uiSetLang(0);
   }
 
   // ---- Pomodoro ----
@@ -2013,6 +2330,7 @@ int main() {
   int fails = 0;
   fails += testIdiomaTela();
   fails += testTraducoes();
+  fails += testAcentosTela();
   fails += checkSetupQr();
   for (int t = 0; t < THEME_COUNT; t++) {
     UiState st = base(14, 58, 50);

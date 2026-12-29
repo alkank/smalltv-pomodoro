@@ -79,7 +79,7 @@ static bool albumClockSync() {
   d.mode = albumOverlayResolveMode(cfg.albumClock, albumStyleSeq);
   d.infoMode = cfg.albumInfo;
   d.slot = albumPillSlot;
-  d.lang = cfg.lang;
+  d.lang = cfg.lang == LANG_PACK ? 1 : cfg.lang;  // pacote de idioma: o relógio sobre as fotos fica em inglês
   d.timeOk = timeOk;
   d.hour12 = cfg.hour12;
   d.hour = timeOk ? (int8_t)t.tm_hour : 0;
@@ -115,7 +115,24 @@ bool isJpg(const String &n) { return endsWithIgnoreCase(n, ".jpg") || endsWithIg
 // Pastas usadas pelo firmware original: /image (fotos e GIFs) e /gif.
 static const char *MEDIA_DIRS[] = {"/image", "/gif"};
 
+// GIFs do álbum que já passaram pelo validGif desde que ligou (1 bit por posição da lista). A conferência lê o arquivo
+// inteiro; repeti-la a cada exibição parava o relógio a cada troca. Quem não está na lista é conferido sempre.
+static uint32_t gifOkBits[(ALBUM_MAX_LISTA + 31) / 32];
+
+void gifOkForget() { memset(gifOkBits, 0, sizeof gifOkBits); }
+
+static bool gifOkOnce(const String &f) {
+  size_t i = 0;
+  while (i < album.size() && f != album[i]) i++;
+  bool listed = i < album.size() && i < ALBUM_MAX_LISTA;
+  if (listed && (gifOkBits[i / 32] >> (i % 32) & 1)) return true;
+  if (!validGif(f)) return false;
+  if (listed) gifOkBits[i / 32] |= 1UL << (i % 32);
+  return true;
+}
+
 void rebuildAlbum() {
+  gifOkForget();  // antes de qualquer saída: arquivo enviado, trocado ou apagado, ou posições novas na lista
   fsInfoAt = 0;  // fotos enviadas, apagadas ou formatação: o espaço livre mudou
   if (!fsOk) {
     albumListComplete = false;
@@ -312,16 +329,19 @@ JpgResult validJpg(const String &path) {
 // Camada "image" dos pacotes: JPEG em /faces/<arquivo> (ou /live.jpg para "$live"), no ponto (x, y).
 bool drawJpgAt(const char *file, int x, int y) {
   bool isLive = !strcmp(file, "$live");
-  String path = isLive ? String(F("/live.jpg")) : String("/faces/") + file;
+  char path[40];
   if (isLive) {
+    strcpy_P(path, PSTR("/live.jpg"));
     if (!liveImageVer || !fsOk || !LittleFS.exists(path)) return false;
-  } else if (strstr(file, "..") || !fsOk || !LittleFS.exists(path)) {
-    return false;
+  } else {
+    if (strstr(file, "..") || !fsOk) return false;
+    int n = snprintf_P(path, sizeof path, PSTR("/faces/%s"), file);
+    if (n <= 0 || n >= (int)sizeof path || !LittleFS.exists(path)) return false;
   }
   JPEGDEC *jpg = jpgAlloc();
   if (!jpg) return false;
   bool ok = false;
-  if (jpg->open(path.c_str(), ownOpen, ownClose, jpgRead, jpgSeek, jpgDraw) && jpgDimensionsOk(jpg)) {
+  if (jpg->open(path, ownOpen, ownClose, jpgRead, jpgSeek, jpgDraw) && jpgDimensionsOk(jpg)) {
     int opt = 0;
     if (isLive) {
       int w = jpg->getWidth(), h = jpg->getHeight(), sc = 1;
@@ -446,14 +466,15 @@ bool showAlbumItem(const String &f) {
   if (!albumKeepStyleSeq) albumStyleSeq++;
   albumPillSlot = 0;
   albumPillAt = millis();
+  const bool gifOk = !isGif(f) || gifOkOnce(f);  // antes de apagar a tela: o item anterior fica enquanto o arquivo é lido
   setLcdView(false);  // fotos e GIFs usam as cores normais mesmo com um LCD salvo em cfg.theme
   tft.fillScreen(0);
   uiInvalidate();
   inAlbum = true;
   curFile = f;
   if (isGif(f)) {
-    if (!validGif(f)) {
-      uiError(tr("GIF fora do padrao", "Unsupported GIF", "GIF fuera de norma"));
+    if (!gifOk) {
+      uiError(tr("GIF fora do padrão", "Unsupported GIF", "GIF fuera de norma"));
       return false;
     }
     diagBlkSample();  // minblk: o maior bloco antes do GIF (e antes de albumMakeRoom soltar o pacote)
@@ -464,7 +485,7 @@ bool showAlbumItem(const String &f) {
     if (gif && !gifRender.rgb) gifRender.rgb = (uint8_t *)malloc(256 * 3);
     if (!gif) {
       diagNoMem(1);
-      uiError(tr("Sem memoria p/ GIF", "No memory for GIF", "Sin memoria p/ GIF"));
+      uiError(tr("Sem memória p/ GIF", "No memory for GIF", "Sin memoria p/ GIF"));
       return true;  // mantém a tela de aviso até o próximo item
     }
     gif->begin(GIF_PALETTE_RGB565_BE);
@@ -473,7 +494,7 @@ bool showAlbumItem(const String &f) {
       delete gif;
       gif = nullptr;
       albumGifRenderFree(gifRender);
-      uiError(tr("GIF invalido", "Invalid GIF", "GIF invalido"));
+      uiError(tr("GIF inválido", "Invalid GIF", "GIF inválido"));
       return false;
     }
     albumClockSync();
@@ -502,8 +523,8 @@ bool showAlbumItem(const String &f) {
     }
     if (r == JPG_NOMEM) {
       diagNoMem(0);
-      uiError(tr("Sem memoria p/ foto", "No memory for photo", "Sin memoria p/ foto"));  // o próximo item tenta de novo
-    } else if (r == JPG_BAD) uiError(tr("JPG invalido", "Invalid JPG", "JPG invalido"));
+      uiError(tr("Sem memória p/ foto", "No memory for photo", "Sin memoria p/ foto"));  // o próximo item tenta de novo
+    } else if (r == JPG_BAD) uiError(tr("JPG inválido", "Invalid JPG", "JPG inválido"));
   }
   return true;
 }
@@ -548,7 +569,7 @@ void albumLoop() {
       diagNoMem(1);
       releaseGif();
       curFile = "";
-      uiError(tr("Sem memoria p/ GIF", "No memory for GIF", "Sin memoria p/ GIF"));  // mantém inAlbum=true até o próximo item
+      uiError(tr("Sem memória p/ GIF", "No memory for GIF", "Sin memoria p/ GIF"));  // mantém inAlbum=true até o próximo item
       return;
     }
     stopAlbum();
@@ -774,7 +795,13 @@ void handlePackUpload() {
     if (packUploadError.length()) { uploadFile.close(); packGate.stop(); }
   } else if (up.status == UPLOAD_FILE_END || up.status == UPLOAD_FILE_ABORTED) {
     if (uploadFile) uploadFile.close();
-    if (up.status == UPLOAD_FILE_ABORTED) packUploadError = F("Envio interrompido");
+    if (up.status == UPLOAD_FILE_ABORTED) {
+      if (packGate.active || packFaceReady) {
+        LittleFS.remove("/faces/_novo.json");
+        LittleFS.remove("/faces/_novo.png");
+      }
+      packUploadError = F("Envio interrompido");
+    }
     if (packGate.active && !packUploadError.length() && up.name == "face") packFaceReady = true;
     packGate.stop();
     if (packUploadError.length()) packFaceReady = false;
@@ -876,38 +903,39 @@ void rotSet(const String &v) {
 void rotLoop() {
   if (!cfg.rotMin || !rotList.length() || !telaLivre()) return;
   if (rotArmed && (uint32_t)(millis() - rotAt) < rotEspera()) return;
-  String cur = cfg.theme == THEME_PACK ? String("p:") + cfg.facePkg : String("t:") + cfg.theme;
+  char cur[32];
+  rotChave(cur, sizeof cur);
   static String rotParou;
-  String anterior = rotParou.length() ? rotParou : cur, primeiro;
+  char anterior[32], primeiro[32] = "";
+  strlcpy(anterior, rotParou.length() ? rotParou.c_str() : cur, sizeof anterior);
   int cargas = 0;
   for (int tries = 0; tries < 32; tries++) {
     char item[32];
-    if (!rodProximo(rotList.c_str(), anterior.c_str(), item, sizeof item)) break;
-    String it(item);
-    if (!primeiro.length()) primeiro = it;
-    else if (it == primeiro) break;
-    anterior = it;
-    if (it == cur) {
+    if (!rodProximo(rotList.c_str(), anterior, item, sizeof item)) break;
+    if (!primeiro[0]) strlcpy(primeiro, item, sizeof primeiro);
+    else if (!strcmp(item, primeiro)) break;
+    strlcpy(anterior, item, sizeof anterior);
+    if (!strcmp(item, cur)) {
       rotParou = "";
       rotRecomecar();
       return;
     }
-    if (it.startsWith("t:")) {
-      int t = it.substring(2).toInt();
+    if (item[0] == 't' && item[1] == ':') {
+      int t = atoi(item + 2);
       if (t < 0 || t >= THEME_COUNT) continue;
       cfg.theme = t;
       facePackUnload();
-    } else if (it.startsWith("p:")) {
-      String id = it.substring(2);
-      if (rotPularPacote(id.c_str())) continue;
+    } else if (item[0] == 'p' && item[1] == ':') {
+      const char *id = item + 2;
+      if (rotPularPacote(id)) continue;
       cargas++;
       if (!loadPack(id)) {
-        rotParou = it;
+        rotParou = item;
         if (cargas >= 2) { rotAt = millis() - (rotEspera() - 2000); rotArmed = true; return; }  // tenta de novo em ~2 s
         continue;
       }
       cfg.theme = THEME_PACK;
-      strlcpy(cfg.facePkg, id.c_str(), sizeof cfg.facePkg);
+      strlcpy(cfg.facePkg, id, sizeof cfg.facePkg);
     } else continue;
     rotParou = "";
     rotRecomecar();

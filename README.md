@@ -16,7 +16,7 @@
   <a href="https://davicorrea0.github.io/smalltv-pomodoro/en/docs.html"><img src="https://img.shields.io/badge/Read_the_docs-161a20?style=for-the-badge&amp;logo=readthedocs&amp;logoColor=white" alt="Read the docs"></a>
 </p>
 
-**Open-source firmware for the GeekMagic SmallTV Ultra (ESP8266), and it keeps growing.** A focus timer, many animated clock faces, weather, a photo and GIF album and Home Assistant miniapps, in six languages, with signed updates. No account, no cloud, no cable to install. The pixel art tomato is the mascot.
+**Open-source firmware for the GeekMagic SmallTV Ultra (ESP8266), and it keeps growing.** A focus timer, many animated clock faces, weather, a photo and GIF album and Home Assistant miniapps, in eight languages (including downloadable language packs), with signed updates. No account, no cloud, no cable to install. The pixel art tomato is the mascot.
 
 <!-- GIF: rendered by the firmware simulator (same drawing code as the clock, 2x nearest neighbour). When the video of the real clock exists, replace docs/hero.gif (same name) and link the video below it. -->
 <p align="center"><img src="docs/hero.gif" width="327" alt="Simulated SmallTV Ultra running Smalltv Pomo Desk, in a loop: a focus session ends and the short break starts; the World face scrolls into Flip (turning to the next minute); then the animated faces of 1.26.0: a spinning globe (Globo), a little room (Quartinho), a koi pond and two spaceship scenes"></p>
@@ -40,7 +40,7 @@
 - **Installs without a cable.** You upload it from the clock's own factory web page, like a normal update. Some units need a small loader first ([details](#install)).
 - **Updates you can trust.** Network updates are signed (RSA-2048) and the clock checks the whole file before it switches. If something still goes wrong, a **recovery mode with no button** (power-cycle it 3 times) lets you reflash it.
 - **Many faces, one small file each.** A set comes built in, and many more are in the [online gallery](https://davicorrea0.github.io/smalltv-pomodoro/en/gallery.html) that install from the panel without updating the firmware.
-- **In your language.** The panel and clock screen are available in English, Portuguese and Spanish, with French, German and Russian in beta. Days, months and messages are translated, and the screen shows accented letters. The panel fits phones and computers, with a small [focus game](https://davicorrea0.github.io/smalltv-pomodoro/en/game.html) (streak, garden, achievements, a card of your day) and a photo/GIF album.
+- **In your language.** English, Portuguese and Spanish are built in, with French, German and Russian in beta — plus downloadable screen language packs for Chinese (中文) and Korean (한국어) in beta. Days, months and messages are translated, and the screen supports accented letters. Speak another language? You're warmly invited to review translations or help add yours in [issue #152](https://github.com/davicorrea0/smalltv-pomodoro/issues/152) (or see [Contributing](#contributing)). The panel fits phones and computers, with a small [focus game](https://davicorrea0.github.io/smalltv-pomodoro/en/game.html) (streak, garden, achievements, a card of your day) and a photo/GIF album.
 
 ## Is this my device?
 
@@ -172,7 +172,7 @@ Bug reports, ideas and "it works on my unit" reports are welcome in [Issues](htt
 - **New face without compiling:** a small `.json` package, see [docs/PACOTES.en.md](docs/PACOTES.en.md) (Portuguese original: [PACOTES.md](docs/PACOTES.md)) and the [`faces/`](faces) folder. Design and sharing guidelines: [docs/PACOTES.en.md#design-guidelines](docs/PACOTES.en.md#design-guidelines).
 - **Built-in face or code:** the [simulator](docs/TECHNICAL.md#screen-simulator) renders every screen on your PC without flashing; how to build and test is in [docs/TECHNICAL.md](docs/TECHNICAL.md#building).
 - **Pixel art:** each sprite is a text file in [`assets/`](assets) ([how](docs/TECHNICAL.md#asset-library)).
-- **Translations.** Speak one of these languages? Help review the translations in [issue #152](https://github.com/davicorrea0/smalltv-pomodoro/issues/152).
+- **Translations (all languages welcome!).** We already ship English, Portuguese, Spanish, French, German, Russian, plus downloadable packs for Chinese (中文) and Korean (한국어) — and we want to reach even more! Native speakers of any language are invited to review existing translations or help add a new language and screen pack (`scripts/idiomas/` and `web/i18n*.json`) in [issue #152](https://github.com/davicorrea0/smalltv-pomodoro/issues/152) or with a pull request.
 - **Security issues:** report them privately, see [SECURITY.md](SECURITY.md).
 
 Small pull requests, one topic each, are easiest to review. Every firmware change runs the simulator and the build on GitHub Actions.
@@ -191,7 +191,7 @@ Small pull requests, one topic each, are easiest to review. Every firmware chang
 - LCD face digits: [DSEG7 Classic](https://github.com/keshikan/DSEG) (keshikan, SIL Open Font License 1.1, see `licenses/DSEG-LICENSE.txt`); the segment outlines were extracted from the font and are drawn as polygons
 - Flip face digits: [Bebas Neue](https://github.com/dharmatype/Bebas-Neue) (Dharma Type, SIL Open Font License 1.1, see `licenses/BebasNeue-OFL.txt`), also converted to polygons
 - `outfit` and `righteous` package fonts: [Outfit](https://github.com/Outfitio/Outfit-Fonts) (The Outfit Project Authors) and [Righteous](https://fonts.google.com/specimen/Righteous) (Astigmatic), SIL Open Font License 1.1, see `licenses/`; digit outlines generated by `sim/fontgen.js`
-- Chinese labels in the example face `docs/idiomas/relogio-chines.json`: [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font) 12px, release 2026.11.10 (TakWolf, with glyphs from Ark Pixel Font and Cubic 11; SIL Open Font License 1.1, see `licenses/FusionPixel-OFL.txt`), drawn as sprites by `sim/texto_sprite.py`
+- Chinese, Japanese and Korean labels in the example faces in `docs/idiomas/`: [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font) 12px, release 2026.11.10 (TakWolf, with glyphs from Ark Pixel Font and Cubic 11; SIL Open Font License 1.1, see `licenses/FusionPixel-OFL.txt`; Korean hangul from [Galmuri](https://github.com/quiple/galmuri) by Lee Minseo, SIL Open Font License 1.1, see `licenses/Galmuri-OFL.txt`), drawn as sprites by `sim/texto_sprite.py`
 - [uzlib](https://github.com/pfalcon/uzlib) (Paul Sokolovsky, zlib license, see `licenses/uzlib-LICENSE.txt`), the decompressor from the ESP8266 core, used to check compressed updates
 - [JPEGDEC](https://github.com/bitbank2/JPEGDEC) 1.8.4 (BitBank Software, Apache License 2.0, see `licenses/JPEGDEC-LICENSE.txt`), included in `smalltv-pomodoro/src/JPEGDEC` with changes: its color and range lookup tables (7.7 KB) are computed at the start of each decode and freed at the end instead of living in RAM all the time, hardening against corrupt files (marked `SmallTV` in the code), and the modes the clock does not use were removed (RGB8888, 8-bit gray and dithered output, EXIF thumbnail, `openFLASH`)
 - [AnimatedGIF-LowMem](https://github.com/davicorrea0/AnimatedGIF-LowMem) (our low-RAM fork of BitBank Software's [AnimatedGIF](https://github.com/bitbank2/AnimatedGIF), Apache License 2.0, see `licenses/AnimatedGIF-LICENSE.txt`), already used here in `smalltv-pomodoro/src/AnimatedGIF` with `GIF_PROFILE_TRANSIENT`, integrated sequential/LZW bounds hardening, word-sized bit reader and leaner code with fewer abstractions; `gif.inl` is named `gif_inl.h` for Arduino builds. This firmware uses RAW scanline callbacks, without Turbo or a framebuffer.
@@ -209,7 +209,7 @@ GeekMagic and SmallTV are trademarks of their owners. This is an independent pro
 Third-party parts keep their own licenses (copies in [`licenses/`](licenses)):
 
 - The digit outlines derived from DSEG7, Bebas Neue, Outfit and Righteous (in `smalltv-pomodoro/fonts.cpp` and the faces that use them) remain under the SIL Open Font License 1.1.
-- The Chinese glyph bitmaps in `docs/idiomas/relogio-chines.json`, drawn from Fusion Pixel Font, remain under the SIL Open Font License 1.1.
+- The Chinese, Japanese and Korean glyph bitmaps in the example faces in `docs/idiomas/`, drawn from Fusion Pixel Font and Galmuri, remain under the SIL Open Font License 1.1.
 - uzlib (`smalltv-pomodoro/src/uzlib/`) is under the zlib license.
 - QR generation uses [Project Nayuki's QR Code generator 1.8.0](https://github.com/nayuki/QR-Code-generator/tree/v1.8.0/c), under the MIT license (`licenses/qrcodegen-MIT.txt`).
 - JPEGDEC (`smalltv-pomodoro/src/JPEGDEC/`) is under the Apache License 2.0.

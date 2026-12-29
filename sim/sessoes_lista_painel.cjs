@@ -49,10 +49,10 @@ const make = resposta => {
 
   // Backup só acrescenta o campo após GET válido com set:1; restauração só cria a etapa quando a chave existe (vazia inclusive).
   const backup = fn('backup'), restore = html.slice(html.indexOf("$('rbk').onchange"), html.indexOf('// ---------- avisos de fim de fase'));
-  assert(backup.includes("fetch('/api/sessoes')") && backup.includes('if(sj&&sj.set)b.sessoes=sj.l'));
-  const monta = new Function('sj', 'const b={};if(sj&&sj.set)b.sessoes=sj.l;return b');
-  assert(!Object.hasOwn(monta(null), 'sessoes') && !Object.hasOwn(monta({ set: 0 }), 'sessoes'));
-  assert.deepStrictEqual(monta({ set: 1, l: [] }).sessoes, []);
+  assert(backup.includes("'/api/sessoes',j=>j.set===1?sessionCheck(j.l).lista:null") && backup.includes('if(sj!=null)b.sessoes=sj'));
+  const monta = new Function('sj', 'const b={};if(sj!=null)b.sessoes=sj;return b');
+  assert(!Object.hasOwn(monta(null), 'sessoes') && !Object.hasOwn(monta(undefined), 'sessoes'));
+  assert.deepStrictEqual(monta([]).sessoes, []);
   assert(restore.includes("Object.prototype.hasOwnProperty.call(b,'sessoes')") && restore.includes("post('/api/sessoes'") && restore.includes('sessionCheck(b.sessoes)'));
   assert.strictEqual(Object.prototype.hasOwnProperty.call({}, 'sessoes'), false);
   assert.strictEqual(Object.prototype.hasOwnProperty.call({ sessoes: [] }, 'sessoes'), true);
@@ -80,7 +80,7 @@ const make = resposta => {
   assert(get.includes('readOk()') && !get.includes('guard()'));
   assert(post.includes('guard()') && post.includes('sessoesValidar') && post.includes('/sessoes.tmp') && post.includes('LittleFS.rename') && post.includes('sendSessoes()'));
   assert(portal.includes('{\\"set\\":0,\\"l\\":[]}') && portal.includes('memoria indisponivel'));
-  assert(storage.includes('p == "/sessoes.txt"') && storage.includes('p == "/sessoes.tmp"'));
+  assert(/p == F?\(?"\/sessoes\.txt"\)?/.test(storage) && /p == F?\(?"\/sessoes\.tmp"\)?/.test(storage));
   assert(line('const STG=').includes("'/sessoes.txt'"));
   const del = portal.slice(portal.indexOf('server.on(F("/api/delete")'), portal.indexOf('server.on(F("/api/storage")'));
   const fsdel = portal.slice(portal.indexOf('server.on(F("/api/fsdelete")'), portal.indexOf('server.on(F("/api/show")'));

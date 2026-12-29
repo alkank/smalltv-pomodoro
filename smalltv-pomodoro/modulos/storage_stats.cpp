@@ -26,6 +26,14 @@ static bool keepValid(const char *path, const uint8_t *data, size_t len) {
 //  - migração 4M3M (0x100000) -> 4M2M (0x200000): sem a marca na EEPROM, salva dados críticos do FS antigo, formata e marca `pend`;
 //  - memória 4M2M já marcada, mas ilegível ou corrompida (begin() falha ou usedBytes > totalBytes, ex.: volta de outro firmware):
 //    salva o que estiver íntegro e válido, formata, recria as pastas e marca `pend` para o painel oferecer restauração do backup.
+// A marca FS2A também fica como o arquivo vazio /.l2 dentro do LittleFS: o setBootCount grava a EEPROM em todo início, e um
+// corte de energia no meio desse commit apaga a marca. Sem FS2A, mas com a memória sã e o /.l2, só regrava a marca.
+static void fsMarkFile() {
+  if (LittleFS.exists(F("/.l2"))) return;
+  File f = LittleFS.open(F("/.l2"), "w");
+  if (f) f.close();
+}
+
 void fsMount() {
   LittleFSConfig fcfg;
   fcfg.setAutoFormat(false);
@@ -45,8 +53,18 @@ void fsMount() {
   if (!fsLayout2()) return;
   EEPROM.get(FS_OFF, fsMark);
   bool migrating = fsMark.magic != FS_MAGIC;
-  if (!migrating && !fsBad) return;
-  message("SmallTV Pomodoro", tr("Reorganizando a memoria", "Reorganizing storage", "Reorganizando la memoria"), "...");
+  bool resume = fsMark.magic == FS_MIGR;  // a energia caiu no meio da migração: o FS atual está vazio ou pela metade
+  if (!fsBad && !migrating) {
+    fsMarkFile();  // relógio vindo da 1.27 ou de antes: ganha o /.l2 no primeiro início
+    return;
+  }
+  if (!fsBad && LittleFS.exists(F("/.l2"))) {  // marca perdida na EEPROM, memória desta versão: nada a migrar
+    fsMark = {FS_MAGIC, 0};
+    EEPROM.put(FS_OFF, fsMark);
+    EEPROM.commit();
+    return;
+  }
+  message("SmallTV Pomodoro", tr("Reorganizando a memória", "Reorganizing storage", "Reorganizando la memoria"), "...");
   // Antes de formatar, guarda o que couber em pequenos arquivos de configuração/histórico (validados antes de restaurar).
   struct Keep { const char *path; std::unique_ptr<uint8_t[]> data; size_t len; } keep[] = {
       {"/stats.bin", nullptr, 0}, {"/rotation.txt", nullptr, 0}, {"/rotime.txt", nullptr, 0},
@@ -63,9 +81,13 @@ void fsMount() {
       else { k.data.reset(); k.len = 0; }
     }
   };
-  if (!migrating && fsOk) readKeep(LittleFS);
+  // Uma fonte só. Se o FS atual monta, é ele, também sem marca: o que tiver de válido é o mais novo. O antigo em 0x100000
+  // só na migração 4M3M de verdade (ali 0x200000 não monta): depois dela, os blocos dele podem sobreviver e trariam de
+  // volta /hooks.txt, /rotation.txt e /apps.key já apagados.
+  if (fsOk && !resume) readKeep(LittleFS);
+  langPackClose();
   if (fsOk) LittleFS.end();
-  if (migrating) {
+  if (migrating && (!fsOk || resume)) {
     FS old(FSImplPtr(new littlefs_impl::LittleFSImpl(0x100000, 0x3FA000 - 0x100000, 256, 8192, 2)));
     LittleFSConfig ocfg;
     ocfg.setAutoFormat(false);
@@ -73,6 +95,11 @@ void fsMount() {
     if (old.begin()) {
       readKeep(old);
       old.end();
+      if (!resume) {  // o format() não toca no começo do FS antigo: se a energia cair antes da FS2A, o próximo início relê daqui
+        fsMark = {FS_MIGR, 0};
+        EEPROM.put(FS_OFF, fsMark);
+        EEPROM.commit();
+      }
     }
   }
   fsOk = LittleFS.format() && LittleFS.begin();
@@ -91,6 +118,7 @@ void fsMount() {
   fsMark = {FS_MAGIC, 1};
   EEPROM.put(FS_OFF, fsMark);
   EEPROM.commit();
+  fsMarkFile();  // depois da marca: um corte entre os dois só adia o /.l2 para o próximo início, sem perder o pend
 }
 
 StatsHead stats = {0, 0, 0, 0};
@@ -212,6 +240,21 @@ void sendStats() {
   jsonEnd(j);
 }
 
+// o arquivo tem exatamente este cabeçalho e estes dias?
+static bool statsFileIs(const char *path, const StatsHead &head, const uint8_t *ring) {
+  File f = LittleFS.open(path, "r");
+  if (!f) return false;
+  StatsHead h;
+  bool same = f.size() == sizeof h + STATS_DAYS && f.read((uint8_t *)&h, sizeof h) == sizeof h && !memcmp(&h, &head, sizeof h);
+  uint8_t b[64];
+  for (int i = 0; same && i < STATS_DAYS; i += sizeof b) {
+    size_t n = min((int)sizeof b, STATS_DAYS - i);
+    same = (size_t)f.read(b, n) == n && !memcmp(b, ring + i, n);
+  }
+  f.close();
+  return same;
+}
+
 // restaura o histórico de um backup: "days" = contagens do mais antigo ao dia "day". Aceita tudo o que
 // /api/stats exporta (STATS_DAYS dias, inclusive). Com mais dias (backup de outra versão), guarda os STATS_DAYS
 // mais recentes: o anel não comporta mais, e recusar deixaria o painel sem restaurar nada.
@@ -222,7 +265,6 @@ void handleStatsImport() {
     return;
   }
   const String &d = server.arg("days");
-  uint16_t day = server.arg("day").toInt();
   std::vector<uint8_t> v;
   v.reserve(min((size_t)STATS_DAYS, d.length() / 2 + 1));
   for (int i = 0; i < (int)d.length();) {
@@ -233,21 +275,26 @@ void handleStatsImport() {
     v.push_back(n < 0 ? 0 : n > 255 ? 255 : n);
     i = e + 1;
   }
-  if (v.empty()) {
+  long rawDay = server.arg("day").toInt(), rawBest = server.arg("best").toInt(), rawTotal = server.arg("total").toInt();
+  if (v.empty() || rawDay < 0 || rawDay > 65535 || rawBest < 0 || rawBest > 65535 || rawTotal < 0) {
     server.send_P(400, PSTR("text/plain"), PSTR("Backup invalido"));
     return;
   }
-  stats = {STATS_MAGIC, day, (uint16_t)server.arg("best").toInt(), (uint32_t)server.arg("total").toInt()};
-  File fh = LittleFS.open("/stats.bin", "w");
-  bool saved = fh;  // close() zera o arquivo: o resultado precisa ser lido antes
-  if (fh) {
-    uint8_t ring[STATS_DAYS] = {0};
-    for (size_t i = 0; i < v.size(); i++) ring[(day - (v.size() - 1) + i) % STATS_DAYS] = v[i];
-    fh.write((const uint8_t *)&stats, sizeof stats);
-    fh.write(ring, STATS_DAYS);
-    fh.close();
-  }
-  statsCompute();
+  uint16_t day = (uint16_t)rawDay;
+  StatsHead head = {STATS_MAGIC, day, (uint16_t)rawBest, (uint32_t)rawTotal};
+  uint8_t ring[STATS_DAYS] = {0};
+  for (size_t i = 0; i < v.size(); i++) ring[(day - (v.size() - 1) + i) % STATS_DAYS] = v[i];
+  // Grava à parte, relê e só então troca: com a memória cheia (ou uma falha no close(), que não devolve erro) o
+  // histórico de antes continua inteiro no arquivo e na RAM, e o painel recebe a falha em vez de um "ok" falso.
+  File fh = LittleFS.open("/stats.tmp", "w");
+  bool saved = fh && fh.write((const uint8_t *)&head, sizeof head) == sizeof head && fh.write(ring, STATS_DAYS) == STATS_DAYS;
+  if (fh) fh.close();
+  saved = saved && statsFileIs("/stats.tmp", head, ring) && LittleFS.rename("/stats.tmp", "/stats.bin");
+  if (saved) {
+    stats = head;
+    statsWritePending = false;
+    statsCompute();
+  } else LittleFS.remove("/stats.tmp");
   server.send_P(saved ? 200 : 500, PSTR("text/plain"), saved ? PSTR("ok") : PSTR("falhou"));
 }
 
@@ -306,10 +353,11 @@ uint32_t fsInfoAt = 0;  // quando o espaço livre foi medido para o painel (0 = 
 // (sem montar a lista inteira na RAM); /api/fsdelete apaga um arquivo ou uma pasta inteira, menos o que
 // o relógio precisa para funcionar (fsKeep).
 bool fsKeep(const String &p) {
-  if (p == "/stats.bin" || p == "/hooks.txt" || p == "/rotation.txt" || p == "/rotime.txt" || p == "/apps.key" ||
-      p == "/sessoes.txt" || p == "/sessoes.tmp" || p == "/live.tmp" || p == "/www" || p.startsWith("/www/")) return true;
-  if (p == "/image" || p == "/gif" || p == "/faces") return true;  // as pastas ficam; o que está dentro pode sair
-  return cfg.theme == THEME_PACK && p.startsWith(String("/faces/") + cfg.facePkg + ".");  // mostrador em uso
+  if (p == F("/stats.bin") || p == F("/.l2") || p == F("/hooks.txt") || p == F("/rotation.txt") || p == F("/rotime.txt") || p == F("/apps.key") ||
+      p == F("/sessoes.txt") || p == F("/sessoes.tmp") || p == F("/live.tmp") || p == F("/www") || p.startsWith(F("/www/"))) return true;
+  if ((p == F("/lang.pack") || p == F("/lang.tmp")) && cfg.lang == LANG_PACK) return true;  // pacote de idioma em uso
+  if (p == F("/image") || p == F("/gif") || p == F("/faces")) return true;  // as pastas ficam; o que está dentro pode sair
+  return cfg.theme == THEME_PACK && p.startsWith(String(F("/faces/")) + cfg.facePkg + ".");  // mostrador em uso
 }
 
 void sendStorage() {
@@ -317,10 +365,13 @@ void sendStorage() {
   static FSInfo fi;
   if (fsOk) LittleFS.info(fi);
   server.sendHeader("Cache-Control", F("no-store"));
-  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  server.send(200, PSTR("application/json"), "");
-  server.sendContent(String(F("{\"used\":")) + String(fsOk ? fi.usedBytes : 0) + F(",\"total\":") + String(fsOk ? fi.totalBytes : 0) +
-                     F(",\"block\":") + String(fsOk ? fi.blockSize : 0) + F(",\"files\":["));
+  jsonBegin();
+  char head[96];
+  snprintf_P(head, sizeof head, PSTR("{\"used\":%lu,\"total\":%lu,\"block\":%lu,\"files\":["),
+             (unsigned long)(fsOk ? fi.usedBytes : 0),
+             (unsigned long)(fsOk ? fi.totalBytes : 0),
+             (unsigned long)(fsOk ? fi.blockSize : 0));
+  server.sendContent(head);
   std::vector<String> dirs = {"/"};
   bool first = true;
   int n = 0;

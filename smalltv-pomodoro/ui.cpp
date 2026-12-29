@@ -14,6 +14,8 @@
 #include "facepack.h"
 #include "setup_qr.h"
 #include "utf8_pixel.h"
+#include "lang_pack.h"
+#include "lang_pack_core.h"
 
 Adafruit_GFX *G = nullptr;
 #include <math.h>
@@ -22,9 +24,9 @@ Adafruit_GFX *G = nullptr;
 
 
 // ---------- idioma ----------
-static const char WD_L[6][7][5] PROGMEM = {{"DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"},
+static const char WD_L[6][7][5] PROGMEM = {{"DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"},
                                            {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"},
-                                           {"DOM", "LUN", "MAR", "MIE", "JUE", "VIE", "SAB"},
+                                           {"DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"},
                                            {"SO", "MO", "DI", "MI", "DO", "FR", "SA"},
                                            {"ВС", "ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ"},
                                            {"DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"}};
@@ -33,24 +35,137 @@ static const char MO_L[6][12][7] PROGMEM = {{"JAN", "FEV", "MAR", "ABR", "MAI", 
                                             {"ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"},
                                             {"JAN", "FEB", "MRZ", "APR", "MAI", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ"},
                                             {"ЯНВ", "ФЕВ", "МАР", "АПР", "МАЙ", "ИЮН", "ИЮЛ", "АВГ", "СЕН", "ОКТ", "НОЯ", "ДЕК"},
-                                            {"JAN", "FEV", "MAR", "AVR", "MAI", "JUN", "JUL", "AOU", "SEP", "OCT", "NOV", "DEC"}};
+                                            {"JAN", "FÉV", "MAR", "AVR", "MAI", "JUN", "JUL", "AOÛ", "SEP", "OCT", "NOV", "DÉC"}};
 static uint16_t rowBuf[240] __attribute__((aligned(4)));
 uint16_t *uiRowBuf() { return rowBuf; }
 uint8_t uiLang = 0;
-char WD[7][5] = {"DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"};  // português até o uiSetLang
+char WD[7][7] = {"DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"};  // português até o uiSetLang (7: "周三" do pacote)
 char MO[12][7] = {"JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"};
 void uiSetLang(uint8_t lang) {
-  uiLang = lang <= 5 ? lang : 0;
-  memcpy_P(WD, WD_L[uiLang], sizeof WD);
-  memcpy_P(MO, MO_L[uiLang], sizeof MO);
+  uiLang = lang <= LANG_PACK ? lang : 0;
+  if (uiLang == LANG_PACK && !langPackOn()) uiLang = 1;  // sem pacote (ainda não montou, inválido, recuperação): inglês
+  const uint8_t base = uiLang == LANG_PACK ? 1 : uiLang;
+  for (int i = 0; i < 7; i++) strncpy_P(WD[i], WD_L[base][i], sizeof WD[0]);
+  memcpy_P(MO, MO_L[base], sizeof MO);
+  if (uiLang == LANG_PACK) {  // dias e meses do pacote; o que faltar (ou não couber) fica em inglês
+    char v[8];
+    for (int i = 0; i < 7; i++)
+      if (langPackText(lpFnvNum(lpFnvC("@WD"), i), v, sizeof WD[0])) strcpy(WD[i], v);
+    for (int i = 0; i < 12; i++)
+      if (langPackText(lpFnvNum(lpFnvC("@MO"), i), v, sizeof MO[0])) strcpy(MO[i], v);
+  }
   uiInvalidate();
+}
+static void trFmtPut(char *dst, size_t n, size_t &o, char ch) {
+  if (o + 1 < n) dst[o++] = ch;
+}
+static void trFmtPutStr(char *dst, size_t n, size_t &o, const char *s) {
+  if (!s) return;
+  while (*s && o + 1 < n) dst[o++] = *s++;
+}
+static void trFmtPutNum(char *dst, size_t n, size_t &o, long v, bool isUnsigned, int width, bool zeroPad) {
+  char tmp[16];
+  size_t len = 0;
+  bool neg = false;
+  unsigned long u;
+  if (!isUnsigned && v < 0) {
+    neg = true;
+    u = (unsigned long)(-(v + 1)) + 1u;
+  } else {
+    u = (unsigned long)v;
+  }
+  do {
+    tmp[len++] = (char)('0' + (u % 10u));
+    u /= 10u;
+  } while (u && len < sizeof tmp);
+  if (neg) trFmtPut(dst, n, o, '-');
+  for (int pad = width - (int)len - (neg ? 1 : 0); pad > 0; pad--)
+    trFmtPut(dst, n, o, zeroPad ? '0' : ' ');
+  while (len) trFmtPut(dst, n, o, tmp[--len]);
+}
+static void trFmtExec(char *dst, size_t n, const char *tpl,
+                      const unsigned long *nums, const bool *isU, int nNums,
+                      const char *const *strs, int nStrs) {
+  if (!n) return;
+  size_t o = 0;
+  int ni = 0, si = 0;
+  for (const char *p = tpl ? tpl : ""; *p && o + 1 < n; p++) {
+    if (*p != '%') { trFmtPut(dst, n, o, *p); continue; }
+    p++;
+    if (!*p) break;
+    if (*p == '%') { trFmtPut(dst, n, o, '%'); continue; }
+    bool zeroPad = false;
+    int width = 0;
+    if (*p == '0') { zeroPad = true; p++; }
+    while (*p >= '0' && *p <= '9') { width = width * 10 + (*p - '0'); p++; }
+    if ((*p == 'u' || *p == 'd') && ni < nNums) {
+      trFmtPutNum(dst, n, o, (long)nums[ni], isU[ni], width, zeroPad);
+      ni++;
+    } else if (*p == 's' && si < nStrs) {
+      trFmtPutStr(dst, n, o, strs[si++]);
+    } else if (*p) {
+      trFmtPut(dst, n, o, '%');
+      trFmtPut(dst, n, o, *p);
+    } else {
+      break;
+    }
+  }
+  dst[o] = 0;
+}
+void trFmtU(char *dst, size_t n, const char *tpl, unsigned val) {
+  unsigned long nums[1] = {val}; bool isU[1] = {true};
+  trFmtExec(dst, n, tpl, nums, isU, 1, nullptr, 0);
+}
+void trFmtD(char *dst, size_t n, const char *tpl, int val) {
+  unsigned long nums[1] = {(unsigned long)(long)val}; bool isU[1] = {false};
+  trFmtExec(dst, n, tpl, nums, isU, 1, nullptr, 0);
+}
+void trFmtS(char *dst, size_t n, const char *tpl, const char *s) {
+  const char *strs[1] = {s};
+  trFmtExec(dst, n, tpl, nullptr, nullptr, 0, strs, 1);
+}
+void trFmtUS(char *dst, size_t n, const char *tpl, unsigned u, const char *s) {
+  unsigned long nums[1] = {u}; bool isU[1] = {true};
+  const char *strs[1] = {s};
+  trFmtExec(dst, n, tpl, nums, isU, 1, strs, 1);
+}
+void trFmtUSS(char *dst, size_t n, const char *tpl, unsigned u, const char *s1, const char *s2) {
+  unsigned long nums[1] = {u}; bool isU[1] = {true};
+  const char *strs[2] = {s1, s2};
+  trFmtExec(dst, n, tpl, nums, isU, 1, strs, 2);
+}
+void trFmtHHMM(char *dst, size_t n, const char *tpl, int h, int m) {
+  unsigned long nums[2] = {(unsigned long)(long)h, (unsigned long)(long)m}; bool isU[2] = {false, false};
+  trFmtExec(dst, n, tpl, nums, isU, 2, nullptr, 0);
+}
+
+// WD/MO em letras latinas (inglês) para as fontes que só têm ASCII, com o pacote ativo
+void uiWdLatin(int i, char *out, size_t n) { strncpy_P(out, WD_L[1][i], n - 1); out[n - 1] = 0; }
+void uiMoLatin(int i, char *out, size_t n) { strncpy_P(out, MO_L[1][i], n - 1); out[n - 1] = 0; }
+static uint32_t fnvP(PGM_P p) {
+  uint32_t h = 2166136261u;
+  for (;; p++) {
+    const uint8_t c = pgm_read_byte(p);
+    if (!c) return h;
+    h ^= c;
+    h *= 16777619u;
+  }
 }
 const char *trP(PGM_P pt, PGM_P en, PGM_P es) {
   static char buf[4][48];
   static uint8_t k = 0;
   char *b = buf[k++ & 3];
   PGM_P texto = uiLang == 1 ? en : uiLang == 2 ? es : pt;
-  if (uiLang >= 3) {
+  if (uiLang == LANG_PACK) {
+    // Texto do pacote: só vale se os especificadores de printf forem os mesmos do inglês (alguns tr() são o formato
+    // de um snprintf); senão, e sem tradução, o inglês.
+    char sigP[16], sigE[16];
+    if (langPackText(fnvP(pt), b, sizeof buf[0]) &&
+        lpFmtSig(b, [](const char *q) { return *q; }, sigP, sizeof sigP) &&
+        lpFmtSig(en, [](const char *q) { return (char)pgm_read_byte(q); }, sigE, sizeof sigE) && !strcmp(sigP, sigE))
+      return b;
+    texto = en;
+  } else if (uiLang >= 3) {
     uint32_t hash = 2166136261u;
     for (PGM_P p = pt;; p++) {
       const uint8_t c = pgm_read_byte(p);
@@ -85,16 +200,55 @@ static const char *phaseLabel(uint8_t p) {
 }
 
 // ---------- texto (fonte 6x8 embutida) ----------
+// Ideogramas do pacote de idioma (idioma 6): célula 12x12; a partir do tamanho 3, dobrada (24x24).
+uint8_t uiPackScale(uint8_t sz) { return sz >= 3 ? 2 : 1; }
+// Caractere de 3 bytes em UTF-8 (U+0800..U+FFFF) com o pacote ativo: devolve o code point e avança p; senão 0 e p fica.
+uint16_t uiPackNext(const unsigned char *&p) {
+  if (uiLang != LANG_PACK || p[0] < 0xE0 || p[0] > 0xEF || (p[1] & 0xC0) != 0x80 || (p[2] & 0xC0) != 0x80) return 0;
+  const uint16_t cp = (p[0] & 0x0F) << 12 | (p[1] & 0x3F) << 6 | (p[2] & 0x3F);
+  if (cp < 0x800) return 0;
+  p += 3;
+  return cp;
+}
+// Desenha o glifo com o canto em (x, y0), escala k; sem o glifo no pacote, uma caixa vazada. Devolve a largura.
+int uiPackGlyph(int x, int y0, uint8_t k, uint16_t c, uint16_t cp) {
+  uint8_t bm[LP_GLYPH];
+  if (!langPackGlyph(cp, bm)) {
+    G->drawRect(x + k, y0 + k, 10 * k, 10 * k, c);
+    return 12 * k;
+  }
+  for (int r = 0; r < 12; r++)
+    for (int q = 0; q < 12; q++) {
+      const int bit = r * 12 + q;
+      if (bm[bit >> 3] & (0x80 >> (bit & 7))) G->fillRect(x + q * k, y0 + r * k, k, k, c);
+    }
+  return 12 * k;
+}
+
 int textW(const char *s, uint8_t sz) {
   bool ascii = true;
   for (const unsigned char *p = (const unsigned char *)s; *p; p++)
     if (*p >= 0x80) { ascii = false; break; }
   int n = 0;
   if (ascii) n = strlen(s);
-  else
+  else if (uiLang == LANG_PACK) {
+    int w = 0;
+    bool latino = false;  // o espaço de 1 px depois da última letra latina não conta (como no caso sem ideogramas)
+    for (const unsigned char *p = (const unsigned char *)s; *p;) {
+      if (uiPackNext(p)) { w += 12 * uiPackScale(sz); latino = false; }
+      else if (utf8ToCp437(p)) { w += 6 * sz; latino = true; }
+    }
+    return w ? w - (latino ? sz : 0) : 0;
+  } else
     for (const unsigned char *p = (const unsigned char *)s; *p;)
       if (utf8ToCp437(p)) n++;
   return n ? n * 6 * sz - sz : 0;
+}
+bool textSinalAcima(const char *s) {
+  for (const unsigned char *p = (const unsigned char *)s; *p;)
+    if (*p < 0x80) p++;
+    else if (utf8MaiusculaComSinal(utf8ToCp437(p))) return true;
+  return false;
 }
 void text(int x, int y, uint8_t sz, uint16_t c, const char *s) {
   bool ascii = true;
@@ -103,10 +257,14 @@ void text(int x, int y, uint8_t sz, uint16_t c, const char *s) {
   if (!ascii) {
     G->cp437(true);
     for (const unsigned char *p = (const unsigned char *)s; *p;) {
+      if (const uint16_t cp = uiPackNext(p)) {  // ideograma de 12 px centrado na linha de 8*sz
+        const uint8_t k = uiPackScale(sz);
+        x += uiPackGlyph(x, y + (8 * sz - 12 * k) / 2, k, c, cp);
+        continue;
+      }
       uint16_t ch = utf8ToCp437(p);
       if (!ch) continue;
-      if (ch >= 0x100) uiDrawCyr(x, y, ch - 0x100, c, sz);
-      else G->drawChar(x, y, ch, c, c, sz);
+      uiDrawPixelGlyph(G, x, y, ch, c, sz);
       x += 6 * sz;
     }
     return;
@@ -118,6 +276,26 @@ void text(int x, int y, uint8_t sz, uint16_t c, const char *s) {
 }
 void textC(int cx, int y, uint8_t sz, uint16_t c, const char *s) { text(cx - textW(s, sz) / 2, y, sz, c, s); }
 void textR(int rx, int y, uint8_t sz, uint16_t c, const char *s) { text(rx - textW(s, sz), y, sz, c, s); }
+
+void wxEmptyTexts(const UiState &s, const char *&title, const char *&sub) {
+  title = !s.weatherOn ? tr("Clima desligado", "Weather off", "Clima apagado")
+        : s.wx.fail    ? tr("Clima indisponível", "Weather unavailable", "Clima no disponible")
+                       : tr("Buscando clima", "Fetching weather", "Buscando clima");
+  sub = !s.weatherOn ? tr("defina a cidade no painel", "set the city in the panel", "elige la ciudad en el panel")
+      : s.wx.fail    ? tr("tentando de novo", "retrying", "reintentando")
+                     : nullptr;
+}
+
+bool wxForecastChanged(Cache &c, const UiState &s) {
+  char key[24];
+  snprintf_P(key, sizeof key, PSTR("%u %d %d %d"), (unsigned)s.wx.version, s.weatherOn, s.wx.ok, s.timeOk ? s.now.tm_wday : -1);
+  return changed(c, key);
+}
+
+void drawRainDrop(int cx, int cy, int r, int tipY, uint16_t c) {
+  G->fillCircle(cx, cy, r, c);
+  G->fillTriangle(cx - r, cy - 1, cx + r, cy - 1, cx, tipY, c);
+}
 
 // Cirílico 5x7: cinco colunas, bit 0 no alto. As caudas usam a oitava linha da célula 6x8.
 // Letras iguais às latinas repetem aqui os bytes de glcdfont.c; a tabela inteira fica na flash.
@@ -192,36 +370,34 @@ static const uint8_t CYR[66][5] PROGMEM = {
 
 static_assert(sizeof(CYR) == 66 * 5, "a tabela cirílica tem 66 glifos de 5 colunas");
 
-// Acentos latinos que a CP437 não tem (índices 66..86, na ordem de utf8_pixel.h), no estilo dos que ela tem:
-// maiúscula com o acento na linha 0 e a letra compactada nas linhas 2..6 (como É e Ä), minúscula com o til nas
-// linhas 0..1. O ç substitui o 0x87 da glcdfont, grosso e mais alto que o c. Conferidos em sim/sim.cpp (testGlifosTextoUtf8).
-static const uint8_t LAT[UTF8_LAT_N][5] PROGMEM = {
-  {0x79,0x15,0x14,0x14,0x78}, // À
-  {0x78,0x14,0x14,0x15,0x79}, // Á
-  {0x78,0x15,0x15,0x15,0x78}, // Â
-  {0x79,0x15,0x14,0x15,0x79}, // Ã
-  {0x7D,0x55,0x54,0x54,0x44}, // È
-  {0x7C,0x55,0x55,0x55,0x44}, // Ê
-  {0x7D,0x54,0x54,0x54,0x45}, // Ë
-  {0x01,0x45,0x7C,0x44,0x00}, // Ì
-  {0x00,0x44,0x7C,0x45,0x01}, // Í
-  {0x00,0x45,0x7D,0x45,0x00}, // Î
-  {0x01,0x44,0x7C,0x44,0x01}, // Ï
-  {0x39,0x45,0x44,0x44,0x38}, // Ò
-  {0x38,0x44,0x44,0x45,0x39}, // Ó
-  {0x38,0x45,0x45,0x45,0x38}, // Ô
-  {0x39,0x45,0x44,0x45,0x39}, // Õ
-  {0x3D,0x41,0x40,0x40,0x3C}, // Ù
-  {0x3C,0x40,0x40,0x41,0x3D}, // Ú
-  {0x3C,0x41,0x41,0x41,0x3C}, // Û
+// Latinos que a CP437 não tem ou tem achatados (índices 66.., na ordem de utf8_pixel.h).
+// Minúsculas ã õ ç: desenhos 5x8 no estilo da CP437 (til nas linhas 0..1; o ç substitui o 0x87 da glcdfont, grosso
+// e mais alto que o c). Maiúsculas: a letra inteira da glcdfont e o sinal nas linhas -3..-2, acima da célula, com a
+// linha -1 de folga; na célula de 8 linhas a letra teria de encolher para 5 e "SÁB" parecia "SaB".
+// Conferidos em sim/sim.cpp (testGlifosTextoUtf8 e testAcentosTela).
+static const uint8_t LAT_MIN[3][5] PROGMEM = {
   {0x22,0x55,0x55,0x7A,0x41}, // ã
   {0x3A,0x45,0x45,0x46,0x39}, // õ
   {0x38,0x44,0xC4,0xC4,0x28}, // ç
 };
+// letra base e sinal de cada maiúscula (índice i de UTF8_LAT + i; 18..20 são as minúsculas acima)
+static const char LAT_BASE[UTF8_LAT_N + 1] PROGMEM = "AAAAEEEIIIIOOOOUUU   EAOUN";
+static const char LAT_SINAL[UTF8_LAT_N + 1] PROGMEM = "213423521352134213   15554";
+// sinais em 2 linhas de 5 colunas: bits 0..4 = linha -3, bits 5..9 = linha -2 (1 agudo, 2 grave, 3 circunflexo,
+// 4 til, 5 trema)
+static const uint16_t SINAL[5] PROGMEM = {0x088, 0x082, 0x144, 0x136, 0x140};
 
 void uiDrawCyr(int x, int y, int i, uint16_t fg, int sz) {
   if (i < 0 || i >= 66 + UTF8_LAT_N) return;
-  const uint8_t *g = i < 66 ? CYR[i] : LAT[i - 66];
+  const int l = i - 66;
+  if (l >= 0 && (l < 18 || l > 20)) {  // maiúscula com sinal
+    G->drawChar(x, y, pgm_read_byte(&LAT_BASE[l]), fg, fg, sz);
+    const uint16_t m = pgm_read_word(&SINAL[pgm_read_byte(&LAT_SINAL[l]) - '1']);
+    for (int b = 0; b < 10; b++)
+      if (m & (1u << b)) G->fillRect(x + (b % 5) * sz, y + (b < 5 ? -3 : -2) * sz, sz, sz, fg);
+    return;
+  }
+  const uint8_t *g = l < 0 ? CYR[i] : LAT_MIN[l - 18];
   G->startWrite();
   for (int c = 0; c < 5; c++) {
     uint8_t bits = pgm_read_byte(&g[c]);
@@ -243,7 +419,7 @@ void degree(int x, int y, uint8_t sz, uint16_t c) {
 // "23°" centralizado em cx
 void tempText(int cx, int y, uint8_t sz, uint16_t c, float v) {
   char b[8];
-  snprintf(b, sizeof b, "%d", (int)lroundf(v));
+  snprintf_P(b, sizeof b, PSTR("%d"), (int)lroundf(v));
   int w = textW(b, sz) + sz + 2 * (sz + 1) + 2;
   int x = cx - w / 2;
   text(x, y, sz, c, b);
@@ -377,8 +553,10 @@ int displayHour(const UiState &s) {
 }
 
 void dateLabel(const UiState &s, char *out, size_t n) {
-  if (s.timeOk) snprintf(out, n, "%s %02d %s", WD[s.now.tm_wday], s.now.tm_mday, MO[s.now.tm_mon]);
-  else snprintf(out, n, "%s", tr("SINCRONIZANDO", "SYNCING", "SINCRONIZANDO"));
+  if (s.timeOk && uiLang == LANG_PACK && langPackOrder() == 1)  // 12月16日 周三
+    snprintf_P(out, n, PSTR("%s%d%s %s"), MO[s.now.tm_mon], s.now.tm_mday, langPackDaySuffix(), WD[s.now.tm_wday]);
+  else if (s.timeOk) snprintf_P(out, n, PSTR("%s %02d %s"), WD[s.now.tm_wday], s.now.tm_mday, MO[s.now.tm_mon]);
+  else snprintf_P(out, n, PSTR("%s"), tr("SINCRONIZANDO", "SYNCING", "SINCRONIZANDO"));
 }
 
 // Barra superior: data à esquerda, texto livre (IP/hora) à direita.
@@ -386,7 +564,7 @@ void statusBar(const UiState &s, const char *right, uint16_t bg) {
   char l[24];
   dateLabel(s, l, sizeof l);
   if (changed(cStatL, l)) {
-    G->fillRect(0, 4, 120, 10, bg);
+    G->fillRect(0, 3, 120, 11, bg);  // desde y 3: o sinal de SÁB e FÉV fica 3 linhas acima do texto
     text(10, 6, 1, MUTED, l);
   }
   if (changed(cStatR, right)) {
@@ -450,8 +628,8 @@ bool uiFocusHide = false;
 // O que decide redesenhar a parte dos focos: a contagem e a meta, ou (com a chave desligada) a umidade
 int focusKey(const UiState &s) { return uiFocusHide ? -1 - (s.weatherOn && s.wx.ok ? s.wx.hum : 1000) : (int)s.today * 1000 + s.dailyGoal; }
 void humText(const UiState &s, char *b, size_t n) {
-  if (s.weatherOn && s.wx.ok) snprintf(b, n, "%d%%", s.wx.hum);
-  else snprintf(b, n, "--");
+  if (s.weatherOn && s.wx.ok) snprintf_P(b, n, PSTR("%d%%"), s.wx.hum);
+  else snprintf_P(b, n, PSTR("--"));
 }
 bool uiAnimPaused = false;  // não animar (tela apagada ou chave Animação desligada): não redesenha nem pede memória
 bool wxAnimTick(uint32_t ms, uint16_t periodMs) {
@@ -466,12 +644,12 @@ const char *rainSoonText(uint8_t m) {
   static char b[20];
   if (!m) return "";
   if (m < 15) return tr("chuva logo", "rain soon", "lluvia ya");
-  snprintf(b, sizeof b, tr("chuva %u min", "rain %u min", "lluvia %u min"), m);  // curto: cabe ao lado do tomate
+  trFmtU(b, sizeof b, tr("chuva %u min", "rain %u min", "lluvia %u min"), m);  // curto: cabe ao lado do tomate
   return b;
 }
 
 const char *weatherText(int c) {
-  if (c == 0) return tr("Ceu limpo", "Clear sky", "Despejado");
+  if (c == 0) return tr("Céu limpo", "Clear sky", "Despejado");
   if (c <= 2) return tr("Poucas nuvens", "Few clouds", "Poco nuboso");
   if (c == 3) return tr("Nublado", "Cloudy", "Nublado");
   if (c == 45 || c == 48) return tr("Neblina", "Fog", "Niebla");
@@ -599,7 +777,7 @@ const UiSprite *plantSprite(uint16_t streak) {
 void streakBadge(int x, int y, uint16_t streak, uint16_t c) {
   if (!streak) return;
   char n[6];
-  snprintf(n, sizeof n, "%u", streak);
+  snprintf_P(n, sizeof n, PSTR("%u"), streak);
   uiSprite(&SPR_CHAMA, x, y, 1);
   text(x + 10, y + 2, 1, c, n);
 }
@@ -905,7 +1083,7 @@ uint16_t mix(uint16_t a, uint16_t b, float f) {
 // "23° Poucas nuvens" centralizado (grau desenhado à mão)
 void tempDesc(int cy, uint8_t sz, uint16_t ct, uint16_t cd, float t, const char *desc) {
   char n[8];
-  snprintf(n, sizeof n, "%d", (int)lroundf(t));
+  snprintf_P(n, sizeof n, PSTR("%d"), (int)lroundf(t));
   int degW = 2 * (sz + 1) + sz;
   int w = textW(n, sz) + degW + 6 * sz + textW(desc, sz);
   int x = 120 - w / 2;
@@ -1054,7 +1232,8 @@ static bool lcdFade(const UiState &s, uint8_t from, uint8_t t) {
       c.dxOld = -p;
       c.dxNew = 240 - p;
       drawnP = p;
-      if (!uiOffscreen(0, 8, 240, 10, lcdLabelStrip, &c) || !uiOffscreen(0, 214, 240, 16, lcdLabelStrip, &c)) return false;
+      // rótulo de cima desde y 6: o sinal de PREVISÃO e PRONÓSTICO fica 3 linhas acima do texto (y 9)
+      if (!uiOffscreen(0, 6, 240, 12, lcdLabelStrip, &c) || !uiOffscreen(0, 214, 240, 16, lcdLabelStrip, &c)) return false;
       step = true;
     }
     if (step) {
@@ -1171,8 +1350,8 @@ void uiRenderNotify(const UiState &s, const char *message) {
   int minute = s.timeOk ? s.now.tm_min : -1;
   if (minute != lastMinute) {
     char hm[8];
-    if (s.timeOk) snprintf(hm, sizeof hm, "%02d:%02d", displayHour(s), s.now.tm_min);
-    else snprintf(hm, sizeof hm, "--:--");
+    if (s.timeOk) snprintf_P(hm, sizeof hm, PSTR("%02d:%02d"), displayHour(s), s.now.tm_min);
+    else snprintf_P(hm, sizeof hm, PSTR("--:--"));
     G->fillRect(150, 210, 78, 18, uiRgb(11, 70, 84));
     textR(226, 212, 2, uiRgb(244, 246, 255), hm);
     lastMinute = minute;
@@ -1252,19 +1431,19 @@ void uiRenderPomodoro(const UiState &s) {
   if (s.sessionCycles) {
     uint8_t cur = s.sessionFoci + (s.phase == PH_WORK ? 1 : 0);
     if (cur > s.sessionCycles) cur = s.sessionCycles;
-    snprintf(sess, sizeof sess, "%u/%u - ", cur, s.sessionCycles);
+    snprintf_P(sess, sizeof sess, PSTR("%u/%u - "), cur, s.sessionCycles);
   }
-  if (!s.running) snprintf(st, sizeof st, "%s%s", sess, tr("PAUSADO", "PAUSED", "PAUSADO"));
+  if (!s.running) snprintf_P(st, sizeof st, PSTR("%s%s"), sess, tr("PAUSADO", "PAUSED", "PAUSADO"));
   else if (s.timeOk) {
     struct tm t = s.now, e;
     time_t end = mktime(&t) + secs;
     localtime_r(&end, &e);
     char endTxt[20];
-    snprintf(endTxt, sizeof endTxt, tr("termina %02d:%02d", "ends %02d:%02d", "termina %02d:%02d"), e.tm_hour, e.tm_min);
-    snprintf(st, sizeof st, "%s%s", sess, endTxt);
+    trFmtHHMM(endTxt, sizeof endTxt, tr("termina %02d:%02d", "ends %02d:%02d", "termina %02d:%02d"), e.tm_hour, e.tm_min);
+    snprintf_P(st, sizeof st, PSTR("%s%s"), sess, endTxt);
   } else if (sess[0]) {
     sess[strlen(sess) - 3] = 0;  // remove " - " sem hora
-    snprintf(st, sizeof st, "%s", sess);
+    snprintf_P(st, sizeof st, PSTR("%s"), sess);
   } else st[0] = 0;
   if (changed(cB, st)) {
     G->fillRect(50, 184, 140, 10, BG);
@@ -1296,7 +1475,7 @@ void uiWifiSetup(const char *ssid, const char *pass, const char *ip, bool connec
   bootLast = -1;
   G->fillScreen(BG);
   const uint16_t status = connected ? SHORT : WORK;
-  textC(120, 12, 1, recovery ? WORK : status, recovery ? tr("MODO DE RECUPERACAO", "RECOVERY MODE", "MODO DE RECUPERACION")
+  textC(120, 12, 1, recovery ? WORK : status, recovery ? tr("MODO DE RECUPERAÇÃO", "RECOVERY MODE", "MODO DE RECUPERACIÓN")
       : connected ? tr("CELULAR CONECTADO", "PHONE CONNECTED", "CELULAR CONECTADO")
       : tr("CONFIGURE O WI-FI", "SET UP WI-FI", "CONFIGURA EL WI-FI"));
   mascot(50, 32, 2, FACE_HAPPY);
@@ -1308,7 +1487,7 @@ void uiWifiSetup(const char *ssid, const char *pass, const char *ip, bool connec
   char payload[SETUP_WIFI_TEXT];
   bool ok;
   if (connected) {
-    int n = snprintf(payload, sizeof payload, "http://%s/", ip);
+    int n = snprintf_P(payload, sizeof payload, PSTR("http://%s/"), ip);
     ok = n > 0 && (size_t)n < sizeof payload;
   } else ok = setupWifiPayload(payload, sizeof payload, ssid, pass);
   uint8_t qr[SETUP_QR_BYTES];
@@ -1333,12 +1512,12 @@ void uiWifiSetup(const char *ssid, const char *pass, const char *ip, bool connec
       text(141, 149, 1, TEXT, tr("o painel", "the panel", "el panel"));
     } else {
       text(141, 125, 1, TEXT, tr("Se o portal", "If the portal", "Si el portal"));
-      text(141, 137, 1, TEXT, tr("nao abrir,", "stays closed,", "no se abre,"));
+      text(141, 137, 1, TEXT, tr("não abrir,", "stays closed,", "no se abre,"));
       text(141, 149, 1, TEXT, tr("escaneie o QR", "scan this QR", "escanea el QR"));
     }
     text(141, 176, 2, TEXT, tr("Abrir", "Open", "Abrir"));
     text(141, 195, 2, TEXT, tr("painel", "panel", "panel"));
-    textC(120, 230, 1, MUTED, recovery ? tr("Envie o firmware pelo painel", "Upload firmware in the panel", "Envia firmware desde el panel")
+    textC(120, 230, 1, MUTED, recovery ? tr("Envie o firmware pelo painel", "Upload firmware in the panel", "Envía firmware desde el panel")
         : tr("Escolha o Wi-Fi de casa", "Choose your home Wi-Fi", "Elige tu Wi-Fi de casa"));
   } else {
     text(141, 125, 1, TEXT, tr("Escaneie para", "Scan to join", "Escanea para"));
@@ -1396,7 +1575,7 @@ void uiColorTest() {
     G->fillRect(i * 60 + 4, 26, 52, 160, c[i]);
     textC(i * 60 + 30, 194, 1, TEXT, n[i]);
   }
-  textC(120, 218, 1, MUTED, tr("o 1o deve ser vermelho e o", "the 1st should be red and the", "la 1a debe ser roja y el"));
+  textC(120, 218, 1, MUTED, tr("o 1º deve ser vermelho e o", "the 1st should be red and the", "la 1.ª debe ser roja y el"));
   textC(120, 228, 1, MUTED, tr("fundo preto", "background black", "fondo negro"));
 }
 
@@ -1420,12 +1599,12 @@ void uiVcomTest(uint8_t vcom, bool full) {
           if (on) G->drawPixel(x0 + x, y0 + y, GRAY);
         }
     }
-    textC(120, 218, 1, MUTED, tr("mova ate a estampa parar", "move until the pattern stops", "mueve hasta que no tiemble"));
-    textC(120, 228, 1, MUTED, tr("de tremer", "flickering", "el patron"));
+    textC(120, 218, 1, MUTED, tr("mova até a estampa parar", "move until the pattern stops", "mueve hasta que no tiemble"));
+    textC(120, 228, 1, MUTED, tr("de tremer", "flickering", "el patrón"));
   }
   int mv = 100 + 25 * vcom;  // registrador VCOMS do ST7789: 0,100 V + 25 mV por passo
   char v[20];
-  snprintf(v, sizeof v, "VCOM %d%c%03d V", mv / 1000, uiLang == 1 ? '.' : ',', mv % 1000);
+  snprintf_P(v, sizeof v, PSTR("VCOM %d%c%03d V"), mv / 1000, uiLang == 1 ? '.' : ',', mv % 1000);
   G->fillRect(0, 18, 240, 18, BG);
   textC(120, 20, 2, vcom == UI_VCOM_DEFAULT ? TEXT : SUN, v);
 }
@@ -1470,7 +1649,7 @@ void uiUpdateBegin() {
   G->fillRect(OTA_X + OTA_W - 2, OTA_Y + 2, 2, h - 4, MUTED);
   otaBar(0);
   textC(120, 100, 1, MUTED, tr("recebendo o firmware", "receiving the firmware", "recibiendo el firmware"));
-  textC(120, 196, 2, SUN, tr("Nao desligue", "Do not unplug", "No lo desconectes"));
+  textC(120, 196, 2, SUN, tr("Não desligue", "Do not unplug", "No lo desconectes"));
   uiUpdateProgress(0, true);
 }
 
@@ -1481,7 +1660,7 @@ void uiUpdateProgress(uint8_t pct, bool force) {
   otaPct = pct;
   otaBar(pct * OTA_N * OTA_B / 100);
   char b[6];
-  snprintf(b, sizeof b, "%u%%", pct);
+  snprintf_P(b, sizeof b, PSTR("%u%%"), pct);
   G->fillRect(60, 148, 120, 24, BG);
   textC(120, 148, 3, TEXT, b);
 }
@@ -1492,15 +1671,15 @@ void uiUpdateDone() {
   mascot(96, 18, 3, FACE_HAPPY, BG);
   G->fillRect(0, 72, 240, 40, BG);
   textC(120, 76, 2, SHORT, tr("Reiniciando", "Restarting", "Reiniciando"));
-  textC(120, 100, 1, MUTED, tr("a versao nova ja vai abrir", "the new version opens next", "la version nueva ya abre"));
-  textC(120, 220, 1, MUTED, tr("ate o relogio voltar", "until the clock is back", "hasta que el reloj vuelva"));
+  textC(120, 100, 1, MUTED, tr("a versão nova já vai abrir", "the new version opens next", "la versión nueva ya abre"));
+  textC(120, 220, 1, MUTED, tr("até o relógio voltar", "until the clock is back", "hasta que el reloj vuelva"));
 }
 
 void uiUpdateFail() {
   if (screen == SCR_OTA && otaPx < 0) return;  // a falha já está na tela
-  otaFrame(FACE_RELAX, tr("Nao atualizou", "Update failed", "No se actualizo"), WORK);
-  textC(120, 112, 2, TEXT, tr("Nada mudou", "Nothing changed", "Nada cambio"));
-  textC(120, 146, 1, MUTED, tr("O relogio segue na versao atual.", "The clock keeps its version.", "El reloj sigue en su version."));
+  otaFrame(FACE_RELAX, tr("Não atualizou", "Update failed", "No se actualizó"), WORK);
+  textC(120, 112, 2, TEXT, tr("Nada mudou", "Nothing changed", "Nada cambió"));
+  textC(120, 146, 1, MUTED, tr("O relógio segue na versão atual.", "The clock keeps its version.", "El reloj sigue en su versión."));
   textC(120, 160, 1, MUTED, tr("O motivo aparece no navegador.", "The reason is in the browser.", "El motivo sale en el navegador."));
   textC(120, 196, 2, SUN, tr("Tente de novo", "Try again", "Intenta de nuevo"));
 }

@@ -41,7 +41,7 @@ segredos() {
   LAST=$(gh release list -R "$REPO" -L 20 --exclude-pre-releases --json tagName -q '.[0].tagName')
   [ -n "$LAST" ] || die "último release estável não encontrado em $REPO para conferir segredos no diff"
   if git diff --unified=0 "$LAST" "$1" -- . ':!*.bin' ':!*.gz' | grep '^+' | grep -v '^+++' | grep -inE 'password\s*[:=]|api[_-]?key\s*[:=]|secret\s*[:=]|token\s*[:=]|BEGIN [A-Z ]*PRIVATE KEY|Bearer [A-Za-z0-9_-]{20,}' |
-    grep -vE 'password=(true|false)|allowed=password|formToken = token|\.token\b|\*\*Optional panel password:\*\*|: !secret [a-z_]+$'; then  # !secret: referência ao secrets.yaml do HA, sem valor
+    grep -vE 'password=(true|false)|allowed=password|formToken = token|\.token\b|\*\*Optional panel password:\*\*|: !secret [a-z_]+$|: \$\{\{ secrets\.[A-Z_]+ \}\}$'; then  # !secret (HA) e secrets.X (GitHub Actions): só a referência, sem valor
     die "possível segredo no diff (linhas acima): confira antes de publicar"
   fi
   echo "nada encontrado (de $LAST até $(git rev-parse --short "$1"))"
@@ -245,17 +245,12 @@ if command -v g++ >/dev/null && [ -z "${LOCALAPPDATA:-}" ]; then
   bash sim/testes.sh 2000
 else  # Windows: gera os .cpp com o node daqui e roda no WSL
   mkdir -p build/testes
-  node sim/security_test.cjs build/testes/sec.cpp
-  node sim/stats_test.cjs build/testes/stats.cpp
-  node sim/jpg_nomem_test.cjs build/testes/jpg_nomem.cpp
-  node sim/portal_test.cjs build/testes/portal.cpp
-  node sim/idioma_test.cjs build/testes/idioma.cpp
-  node sim/telemetria_test.cjs build/testes/telemetria.cpp
-  node sim/state_cfg_test.cjs build/testes/state_cfg.cpp
-  node sim/wifi_ip_test.cjs build/testes/wifi_ip.cpp
-  node sim/portal_retry_test.cjs build/testes/portal_retry.cpp
-  node sim/painel_etag_test.cjs build/testes/painel_etag.cpp
-  node sim/brilho_loop_test.cjs build/testes/brilho_loop.cpp
+  rm -f build/testes/*.cpp
+  # a lista sai do sim/testes.sh, para um teste novo não ficar de fora aqui
+  while read -r js cpp; do node "sim/$js" "build/testes/$cpp.cpp"; done < <(sed -nE 's/^ *node ([a-z_]+\.cjs) "\$G\/([a-z_]+)\.cpp".*/\1 \2/p' sim/testes.sh)
+  # com GEN, o testes.sh não tem node e pula estas: a lista também sai de lá
+  node scripts/idiomas-gerar.cjs --check
+  for js in $(sed -nE 's/^\[ -n "\$\{GEN:-\}" \] \|\| node ([a-z_]+\.cjs).*/\1/p' sim/testes.sh); do (cd sim && node "$js"); done
   L="/mnt/$(pwd -W | cut -c1 | tr 'A-Z' 'a-z')$(pwd -W | cut -c3-)"
   MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -- bash -c "GEN=$L/build/testes bash $L/sim/testes.sh 2000"
 fi
@@ -325,6 +320,22 @@ console.log(json+":",s(out),out.ponte?"(ponte)":"");if(out.l2)console.log("  l2 
   die "a ponte não permite publicar esta versão (veja acima)"
 PONTE=$(node -p 'require(process.argv[1]).version' "$W/$JSON")
 # versão, contagens, galeria estática, SEO do <head> e sitemap.xml: tudo derivado dos JSON acima, do catalog/ e de faces_list.h
+if [ -d sim/out/faces-i18n ]; then
+  for d in sim/out/faces-i18n/*/; do
+    [ -d "$d" ] || continue
+    lg=$(basename "$d")
+    mkdir -p "$W/img/faces/$lg"
+    cp "$d"face-*.png "$W/img/faces/$lg/"
+  done
+fi
+if [ -d sim/out/catalog-i18n ]; then
+  for d in sim/out/catalog-i18n/*/; do
+    [ -d "$d" ] || continue
+    lg=$(basename "$d")
+    mkdir -p "$W/catalog/$lg"
+    cp "$d"*.png "$W/catalog/$lg/"
+  done
+fi
 mkdir -p "$W/miniapps"
 if [ -f docs/exemplos/index.json ]; then
   cp docs/exemplos/index.json "$W/miniapps/index.json"

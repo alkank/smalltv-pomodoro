@@ -25,3 +25,6 @@ build/testes/
 
 # GIFs pessoais do teste dourado (sim/test-gif-qualidade.sh): ficam só na máquina
 sim/gif-album/
+# bytecode Python
+__pycache__/
+*.pyc

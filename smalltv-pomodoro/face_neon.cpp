@@ -6,8 +6,9 @@
 // ---------- tema 4: NEON ----------
 // Tubos de neon: halo largo e escuro + tubo na cor + núcleo claro. Horas rosa, minutos ciano.
 static const uint16_t NEON_A = uiRgb(255, 64, 190), NEON_B = uiRgb(40, 220, 255);
-static const int NEON_X[4] = {6, 60, 134, 188}, NEON_Y = 46;
-static const float NEON_S = 8.0f;  // dígito 48 x 80
+static const int16_t NEON_X[4] PROGMEM = {10, 58, 138, 186};
+static const int NEON_Y = 51;
+static const float NEON_S = 7.0f;  // dígito 42 x 70: o halo não encosta na borda da tela nem nos dois-pontos
 
 static void neonDigit(int x, int d, uint16_t c) {
   // halo largo e discreto, tubo grosso (legível de longe) e núcleo quase branco
@@ -28,21 +29,21 @@ static void neonDot(int y, bool on) {
 static void neonPair(int x0, int w, int v, int i, uint16_t c) {
   G->fillRect(x0, NEON_Y - 8, w, 80 + 16, BG);  // halo de 13 px passa 7 px do dígito
   if (v >= 0) {
-    neonDigit(NEON_X[i], v / 10, c);
-    neonDigit(NEON_X[i + 1], v % 10, c);
+    neonDigit((int16_t)pgm_read_word(&NEON_X[i]), v / 10, c);
+    neonDigit((int16_t)pgm_read_word(&NEON_X[i + 1]), v % 10, c);
   }
 }
 static void paintHours(void *v) { neonPair(0, 116, *(int *)v, 0, NEON_A); }
 static void paintMinutes(void *v) { neonPair(126, 114, *(int *)v, 2, NEON_B); }
 static void paintDate(void *d) {
-  G->fillRect(0, 12, 240, 18, BG);
+  G->fillRect(0, 8, 240, 22, BG);  // desde y 8: o sinal de SÁB e FÉV fica 6 px acima do texto
   textC(120, 14, 2, uiRgb(150, 150, 170), (const char *)d);
 }
 
 void themeNeon(const UiState &s, bool full) {
   char d[24];
   dateLabel(s, d, sizeof d);
-  if (changed(cStatL, d)) uiPaint(full, 0, 12, 240, 18, paintDate, d);
+  if (changed(cStatL, d)) uiPaint(full, 0, 8, 240, 22, paintDate, d);
   int h = s.timeOk ? displayHour(s) : -1, m = s.timeOk ? s.now.tm_min : -1;
   if (h != lastDig[0]) {  // o par inteiro: o halo de um dígito encosta no vizinho
     uiPaint(full, 0, NEON_Y - 8, 116, 96, paintHours, &h);
@@ -65,7 +66,7 @@ void themeNeon(const UiState &s, bool full) {
     lastWx = s.wx.version;
     lastWxOn = s.weatherOn;
   }
-  static int fk = -1 << 30;
+  static int fk = -(1 << 30);
   if (full || fk != focusKey(s)) {
     fk = focusKey(s);
     G->fillRect(0, 186, 240, 24, BG);
@@ -73,11 +74,11 @@ void themeNeon(const UiState &s, bool full) {
     if (uiFocusHide) {  // chave dos focos desligada: umidade, sem o tomate
       char h[8];
       humText(s, h, sizeof h);
-      snprintf(f, sizeof f, tr("umidade %s", "humidity %s", "humedad %s"), h);
+      trFmtS(f, sizeof f, tr("umidade %s", "humidity %s", "humedad %s"), h);
       textC(120, 191, 2, NEON_A, f);
       lastToday = s.today;
     } else {
-    snprintf(f, sizeof f, tr("%u %s hoje", "%u %s today", "%u %s hoy"), s.today, s.today == 1 ? tr("foco", "session", "foco") : tr("focos", "sessions", "focos"));
+    trFmtUS(f, sizeof f, tr("%u %s hoje", "%u %s today", "%u %s hoy"), s.today, s.today == 1 ? tr("foco", "session", "foco") : tr("focos", "sessions", "focos"));
     int w = textW(f, 2) + 22;
     mascot(120 - w / 2, 188, 1, s.dailyGoal && s.today >= s.dailyGoal ? FACE_CHEER : FACE_HAPPY);
     text(120 - w / 2 + 22, 191, 2, NEON_A, f);

@@ -1,5 +1,6 @@
 // Cliente HTTP mínimo (DNS assíncrono) e busca do clima.
 #include "../app.h"
+#include "../json_cap.h"
 #include "http_body.h"
 
 int16_t sunRise = -1, sunSet = -1;  // minutos do dia (hora local), da última busca do clima
@@ -60,7 +61,7 @@ static uint32_t httpDateEpoch = 0;  // cabeçalho Date da última resposta (0 = 
 // readMs vale para o status e os cabeçalhos; o corpo do clima tem prazo próprio.
 // Com chunked != nullptr o pedido vai em HTTP/1.1 com keep-alive (quem chama lê o corpo e fecha) e *chunked diz se a
 // resposta veio em pedaços. Sem ele, HTTP/1.0 com Connection: close (os avisos só olham o código).
-int httpGet(WiFiClient &c, const String &url, uint16_t readMs, bool *chunked) {
+int httpGet(WiFiClient &c, const String &url, uint16_t readMs, bool *chunked, bool publicOnly) {
   if (chunked) *chunked = false;
   httpDateEpoch = 0;
   if (!safeHttpUrl(url.c_str(), url.length())) return -1;
@@ -78,8 +79,9 @@ int httpGet(WiFiClient &c, const String &url, uint16_t readMs, bool *chunked) {
   uint32_t ip = 0;
   int d = dnsResolve(host.c_str(), ip);
   if (d <= 0) return d ? HTTP_DNS : HTTP_WAIT;
-  IPAddress addr(ip);
-  if (addr[0] == 0 || addr[0] == 127 || addr[0] >= 224 || (addr[0] == 169 && addr[1] == 254) || addr == WiFi.localIP() || ip == 0xFFFFFFFFu)
+  IPAddress addr(ip), self = WiFi.localIP();
+  if (addr[0] == 0 || addr[0] == 127 || addr[0] >= 224 || (addr[0] == 169 && addr[1] == 254) || addr == WiFi.localIP() || ip == 0xFFFFFFFFu ||
+      outboundIpBad(addr[0], addr[1], ip, (uint32_t)self, (uint32_t)WiFi.subnetMask(), publicOnly))
     return -1;
   c.setTimeout(HTTP_CONNECT_MS);
   if (!c.connect(IPAddress(ip), port)) return -1;
@@ -136,6 +138,12 @@ static const char K_TEMP_MIN[] PROGMEM = "temperature_2m_min";
 static const char K_SUNRISE[] PROGMEM = "sunrise";
 static const char K_SUNSET[] PROGMEM = "sunset";
 
+static uint16_t pressureHpa(JsonVariantConst value) {
+  if (!value.is<float>()) return 0;
+  const float hpa = value.as<float>();
+  return hpa >= 0.5f && hpa < 65535.5f ? (uint16_t)lroundf(hpa) : 0;
+}
+
 static bool fetchWeather() {
   WiFiClient client;
   String url;
@@ -146,7 +154,7 @@ static bool fetchWeather() {
   appendFixed(url, cfg.lat, 4);
   url += F("&longitude=");
   appendFixed(url, cfg.lon, 4);
-  url += F("&current=temperature_2m,relative_humidity_2m,weather_code,is_day"
+  url += F("&current=temperature_2m,relative_humidity_2m,weather_code,is_day,pressure_msl"
            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"
            "&minutely_15=precipitation,precipitation_probability&forecast_minutely_15=4"
            "&timezone=auto&forecast_days=");
@@ -155,7 +163,7 @@ static bool fetchWeather() {
   // depois do primeiro pacote (536 B; o resto se perdia quando o servidor fechava), enquanto um PC recebia tudo.
   // Pedindo keep-alive o servidor não fecha; o relógio lê até o fim do JSON e fecha ele mesmo (client.stop()).
   bool chunked;
-  int code = httpGet(client, url, 3000, &chunked);
+  int code = httpGet(client, url, 3000, &chunked, true);
   if (code != 200) {
     wx.err = code;  // código HTTP do serviço, ou negativo: -1 não conectou, -2 resposta cortada, -4 nome não resolveu
     return false;
@@ -168,6 +176,7 @@ static bool fetchWeather() {
   filter[FPSTR(K_CURRENT)][FPSTR(K_HUM)] = true;
   filter[FPSTR(K_CURRENT)][FPSTR(K_CODE)] = true;
   filter[FPSTR(K_CURRENT)][FPSTR(K_DAY)] = true;
+  filter[FPSTR(K_CURRENT)][F("pressure_msl")] = true;
   filter[FPSTR(K_CURRENT)][FPSTR(K_TIME)] = true;  // hora local do serviço: a segunda fonte que confirma a do SNTP
   filter[FPSTR(K_UTC_OFF)] = true;
   filter[FPSTR(K_TIMEZONE)] = true;  // fuso da cidade: o painel confere se bate com o do relógio
@@ -177,7 +186,8 @@ static bool fetchWeather() {
   filter[FPSTR(K_DAILY)][FPSTR(K_TEMP_MIN)] = true;
   filter[FPSTR(K_DAILY)][FPSTR(K_SUNRISE)] = true;
   filter[FPSTR(K_DAILY)][FPSTR(K_SUNSET)] = true;
-  JsonDocument doc;
+  JsonCapAlloc jcap(4096);
+  JsonDocument doc(&jcap);
   HttpBody body{client, millis(), HTTP_BODY_MAX};  // prazo e teto próprios do corpo
   body.chunked = chunked;
   DeserializationError err = deserializeJson(doc, body, DeserializationOption::Filter(filter));
@@ -188,6 +198,7 @@ static bool fetchWeather() {
   }
   wx.t = doc[FPSTR(K_CURRENT)][FPSTR(K_TEMP)];
   wx.hum = doc[FPSTR(K_CURRENT)][FPSTR(K_HUM)];
+  wx.press = pressureHpa(doc[FPSTR(K_CURRENT)][F("pressure_msl")]);
   wx.code = doc[FPSTR(K_CURRENT)][FPSTR(K_CODE)];
   wx.day = doc[FPSTR(K_CURRENT)][FPSTR(K_DAY)] | 1;
   wx.tmax = doc[FPSTR(K_DAILY)][FPSTR(K_TEMP_MAX)][0];
@@ -221,11 +232,13 @@ static bool fetchWeather() {
   sunRise = minutes(doc[FPSTR(K_DAILY)][FPSTR(K_SUNRISE)][0] | (const char *)nullptr);
   sunSet = minutes(doc[FPSTR(K_DAILY)][FPSTR(K_SUNSET)][0] | (const char *)nullptr);
   int64_t local = isoToEpoch(doc[FPSTR(K_CURRENT)][FPSTR(K_TIME)] | (const char *)nullptr);
+  int32_t off = doc[FPSTR(K_UTC_OFF)] | 0;
+  bool offOk = off >= -50400 && off <= 50400;
   // Com hora de reserva (RTC ou cabeçalho HTTP) o clima só confirmaria contra a mesma fonte: espera o SNTP.
-  if (local > 0 && !timeSoft) {  // confere a hora (veio por TCP): confirma a atual ou a que o SNTP trouxe e foi desfeita
+  if (local > 0 && !timeSoft && offOk) {  // confere a hora (veio por TCP): confirma a atual ou a que o SNTP trouxe e foi desfeita
     timeval tv;
     gettimeofday(&tv, nullptr);
-    int64_t want = timeGuard.onWeather(local - doc[FPSTR(K_UTC_OFF)].as<int32_t>(), tv.tv_sec, millis());
+    int64_t want = timeGuard.onWeather(local - off, tv.tv_sec, millis());
     if (want != tv.tv_sec) {
       timeval w = {(time_t)want, 0};
       settimeofday(&w, nullptr);
@@ -234,7 +247,7 @@ static bool fetchWeather() {
   strlcpy(wx.tzName, doc[FPSTR(K_TIMEZONE)] | "", sizeof wx.tzName);
   for (char *c = wx.tzName; *c; c++)  // nome IANA ("America/Sao_Paulo"): só isso vai para o JSON do estado
     if (!isalnum((unsigned char)*c) && !strchr("/_+-", *c)) *c = 0;
-  wx.utcOff = doc[FPSTR(K_UTC_OFF)] | 0;
+  wx.utcOff = offOk ? off : 0;
   wx.err = 0;
   wx.okAt = millis();
   wx.ok = true;

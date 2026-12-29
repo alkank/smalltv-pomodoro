@@ -28,6 +28,7 @@
 #include <coredecls.h>  // settimeofday_cb: avisa quando o SNTP muda a hora
 #include "ui.h"
 #include "facepack.h"
+#include "lang_pack.h"
 #include "appdata.h"
 #include "src/AnimatedGIF/AnimatedGIF.h"
 extern "C" uint32_t _FS_start;
@@ -113,6 +114,7 @@ const int CRASH_OFF = BOOT_OFF + sizeof(BootCount);
 // antigo e fsMount formata; `pend` fica 1 até o painel confirmar que o backup foi restaurado.
 struct FsMark { uint32_t magic; uint8_t pend; };
 const uint32_t FS_MAGIC = 0x46533241;  // "FS2A"
+const uint32_t FS_MIGR = 0x46534D47;   // "FSMG": migração 4M3M -> 4M2M começada; as versões antigas leem como "sem marca"
 const int FS_OFF = CRASH_OFF + sizeof(CrashRec);
 // Último roteador: canal e BSSID, para o próximo início conectar sem varrer todos os canais (ver connectStored).
 // Só é gravado quando muda (trocar de rede ou o roteador trocar de canal): ligar não gasta flash.
@@ -182,6 +184,7 @@ struct Weather {
   int32_t utcOff = 0;     // deslocamento desse fuso agora, em segundos (o painel compara com o do relógio)
   uint32_t okAt = 0;      // millis() da última busca que deu certo
   int16_t err = 0;        // motivo da última busca que falhou (0 = deu certo); os códigos estão em fetchWeather (weather.cpp)
+  uint16_t press = 0;     // pressão ao nível do mar em hPa, 0 = sem dado
 };
 const uint32_t WX_STALE_MS = 3600000UL;  // com o serviço fora, a última leitura continua na tela por até 1 h
 // GET em HTTP/1.0 (resposta sem "chunked", fecha no fim) no lugar do HTTPClient (~4 KB).
@@ -323,7 +326,9 @@ extern uint16_t packLoadMs;  // ms da última carga de pacote de mostrador (modu
 void defaultSettings();
 void crashLoad();
 void crashUpTick(uint32_t sec, uint32_t minHeap, uint32_t minBlk);  // segundos ligado e mínimos na RTC (diagLoop, 1x/s): valem no watchdog de hardware
+extern bool crashBoot;      // este início veio de uma queda (o pacote de idioma não abre: ver main.cpp)
 extern uint32_t crashMins;  // mínimos de heap/bloco antes da queda deste início (crashMinsPack; 0 = sem queda agora)
+extern bool crashBoot;      // true quando este início veio de uma queda anormal (não pula BootCount)
 void setBootCount(uint8_t n);
 void safeRestart();
 void loadSettings();
@@ -342,6 +347,8 @@ int32_t localOffset();
 void warmFlush();
 void setLcdView(bool lcd);
 void briFade();
+bool backlightOff();
+void tftWake();
 void updateBrightness(bool force = false);
 void startPhase(Phase p, bool run);
 void tickPomodoro();
@@ -357,10 +364,11 @@ void mdnsStart();
 void mdnsLoop();
 void alexaApi();
 void alexaBegin();
+void netListenStop();
 void alexaLoop();
 void sendHueDescription();
 void appendFixed(String &out, float value, uint8_t digits);
-int httpGet(WiFiClient &c, const String &url, uint16_t readMs, bool *chunked = nullptr);
+int httpGet(WiFiClient &c, const String &url, uint16_t readMs, bool *chunked = nullptr, bool publicOnly = false);
 void weatherLoop();
 bool fsLayout2();
 void fsMount();
@@ -379,6 +387,7 @@ void statsFlush();
 bool isGif(const String &n);
 bool isJpg(const String &n);
 void rebuildAlbum();
+void gifOkForget();
 JpgResult validJpg(const String &path);
 bool drawJpgAt(const char *file, int x, int y);
 bool validGif(const String &path);
@@ -445,6 +454,7 @@ void tftPixelsBE(uint16_t *px, int n);
 void tftBitmapBE(int16_t x, int16_t y, uint16_t *px, int16_t w, int16_t h);
 void applyVcom(uint8_t v);
 void applyPanel();
+static const char *ipString();
 String hhmm(const struct tm &t);
 void message(const char *a, const char *b = "", const char *c = "", const char *d = "");
 void bootAnim(uint8_t done);

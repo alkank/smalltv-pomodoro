@@ -58,6 +58,16 @@
       "size": 3419
     },
     {
+      "id": "barometro-lua",
+      "name": "Barômetro e Lua",
+      "author": "davicorrea0",
+      "desc": "Relógio escuro com a semana do ano, a fase da Lua e a pressão atmosférica",
+      "file": "barometro-lua.json",
+      "preview": "barometro-lua.png",
+      "size": 5735,
+      "fw": "1.28.0"
+    },
+    {
       "id": "bauhaus",
       "name": "Bauhaus",
       "author": "davicorrea0",
@@ -103,6 +113,16 @@
       "size": 2694
     },
     {
+      "id": "cafeteria",
+      "name": "Cafeteria na chuva",
+      "author": "davicorrea0",
+      "desc": "Uma cafeteria acesa numa noite de chuva, com o gato olhando pela vitrine",
+      "file": "cafeteria.json",
+      "preview": "cafeteria.png",
+      "size": 8419,
+      "fw": "1.26.0"
+    },
+    {
       "id": "cena-espacial",
       "name": "Cena espacial",
       "author": "SmallTV",
@@ -113,6 +133,16 @@
       "fw": "1.26.0"
     },
     {
+      "id": "chale",
+      "name": "Chalé",
+      "author": "davicorrea0",
+      "desc": "Dentro da casa da neve: o tempo de agora pela janela e os próximos 3 dias na lousa",
+      "file": "chale.json",
+      "preview": "chale.png",
+      "size": 13125,
+      "fw": "1.28.0"
+    },
+    {
       "id": "compasso",
       "name": "Compasso",
       "author": "davicorrea0",
@@ -120,6 +150,15 @@
       "file": "compasso.json",
       "preview": "compasso.png",
       "size": 1735
+    },
+    {
+      "id": "dancheong",
+      "name": "Dancheong",
+      "author": "davicorrea0",
+      "desc": "Tarde calma: faixa nas cores do dancheong, grou e janela que acende à noite",
+      "file": "dancheong.json",
+      "preview": "dancheong.png",
+      "size": 5837
     },
     {
       "id": "duna",
@@ -236,6 +275,25 @@
       "fw": "1.26.0"
     },
     {
+      "id": "lanterna-dourada",
+      "name": "Lanterna dourada",
+      "author": "davicorrea0",
+      "desc": "Noite de festa: lanternas, nuvens e o 福 da sorte. 福: Fusion Pixel (OFL)",
+      "file": "lanterna-dourada.json",
+      "preview": "lanterna-dourada.png",
+      "size": 7392
+    },
+    {
+      "id": "lareira",
+      "name": "Lareira de Natal",
+      "author": "davicorrea0",
+      "desc": "A noite de Natal dentro de casa: lareira acesa, meias, árvore com luzes e o gato dormindo no tapete",
+      "file": "lareira.json",
+      "preview": "lareira.png",
+      "size": 11282,
+      "fw": "1.26.0"
+    },
+    {
       "id": "listras",
       "name": "Listras",
       "author": "davicorrea0",
@@ -297,6 +355,26 @@
       "file": "nixie.json",
       "preview": "nixie.png",
       "size": 3640
+    },
+    {
+      "id": "noite-de-lua",
+      "name": "Observatório",
+      "author": "davicorrea0",
+      "desc": "A Lua como ela está hoje, nascendo atrás das montanhas, com o lago, o telescópio e o gato",
+      "file": "noite-de-lua.json",
+      "preview": "noite-de-lua.png",
+      "size": 10612,
+      "fw": "1.28.0"
+    },
+    {
+      "id": "noite-lunar",
+      "name": "Noite lunar",
+      "author": "davicorrea0",
+      "desc": "Céu noturno calmo com a fase real da Lua, iluminação, semana ISO e pressão atmosférica",
+      "file": "noite-lunar.json",
+      "preview": "noite-lunar.png",
+      "size": 6870,
+      "fw": "1.28.0"
     },
     {
       "id": "odisseia-estelar",
@@ -410,6 +488,16 @@
       "fw": "1.26.0"
     },
     {
+      "id": "trem",
+      "name": "Trem ao entardecer",
+      "author": "davicorrea0",
+      "desc": "Uma locomotiva a vapor cruza o viaduto ao pôr do sol, e o gato assiste do morro",
+      "file": "trem.json",
+      "preview": "trem.png",
+      "size": 9908,
+      "fw": "1.26.0"
+    },
+    {
       "id": "vinil",
       "name": "Vinil",
       "author": "davicorrea0",
@@ -417,6 +505,16 @@
       "file": "vinil.json",
       "preview": "vinil.png",
       "size": 2280
+    },
+    {
+      "id": "virada",
+      "name": "Virada na praia",
+      "author": "davicorrea0",
+      "desc": "Fogos sobre a baía, com veleiro, coqueiro e dois gatos na areia",
+      "file": "virada.json",
+      "preview": "virada.png",
+      "size": 20689,
+      "fw": "1.26.0"
     }
   ]
 }

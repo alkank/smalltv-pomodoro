@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <algorithm>
+#include <iterator>
 #include <string>
 #include <vector>
 #include <dirent.h>
@@ -15,6 +16,7 @@
 #include <ArduinoJson.h>
 #include "../smalltv-pomodoro/ui_kit.h"
 #include "../smalltv-pomodoro/facepack.h"
+#include "../smalltv-pomodoro/face_calendar.h"
 #include "../smalltv-pomodoro/appdata.h"
 
 static int falhas = 0;
@@ -384,6 +386,139 @@ static bool carregarTexto(const std::string &js, char *err, size_t n) {
   return facePackLoad(buf.data(), js.size(), err, n);
 }
 
+static tm dataCivil(int year, int month, int day) {
+  tm date = {};
+  date.tm_year = year - 1900;
+  date.tm_mon = month - 1;
+  date.tm_mday = day;
+  date.tm_hour = 12;
+  date.tm_isdst = -1;
+  mktime(&date);
+  return date;
+}
+
+static void calendarioPacote(Tela *tela) {
+  const int weeks[][4] = {
+    {2015, 12, 31, 53}, {2016, 1, 1, 53}, {2016, 1, 4, 1},
+    {2018, 12, 31, 1}, {2021, 1, 1, 53}, {2022, 1, 1, 52},
+    {2026, 12, 31, 53}, {2027, 1, 1, 53}, {2027, 1, 4, 1}
+  };
+  for (const auto &w : weeks)
+    CHECK(isoWeek(dataCivil(w[0], w[1], w[2])) == w[3], "semana ISO em %d-%02d-%02d", w[0], w[1], w[2]);
+
+  // USNO, fases principais de dezembro de 2026 (UTC): https://aa.usno.navy.mil/calculated/moon/phases?year=2026
+  const int moons[][4] = {
+    {1, 6, 40, 60}, {9, 0, 0, 5}, {17, 2, 40, 60},
+    {23, 4, 96, 100}, {24, 4, 99, 100}, {25, 4, 96, 100}, {30, 6, 40, 60}
+  };
+  for (const auto &m : moons) {
+    const MoonPhase moon = moonForDate(dataCivil(2026, 12, m[0]));
+    CHECK(moon.phase == m[1] && moon.percent >= m[2] && moon.percent <= m[3],
+          "lua em 2026-12-%02d: fase %d, iluminação %d", m[0], moon.phase, moon.percent);
+  }
+
+  const std::string start = R"({"format":1,"id":"calendario","bg":"#000000","sprites":{"cheia":{"pal":{"x":"#ff0000"},"px":["x"]},"nova":{"pal":{"x":"#0000ff"},"px":["x"]}},"layers":[)";
+  const std::string layer = R"({"type":"text","x":0,"y":20,"size":1,"text":")";
+  const std::string second = R"("},{"type":"text","x":0,"y":40,"size":1,"text":")";
+  const std::string end = R"("},{"type":"sprite","x":0,"y":0,"sprite":"cheia","when":"time.moon=4"},{"type":"sprite","x":0,"y":0,"sprite":"nova","when":"time.moon=0"}]})";
+  char err[128];
+  for (const char *bad : {"time.moon=", "time.moon=8", "time.moon=40", "!time.moon=4"}) {
+    const std::string invalid = start + R"({"type":"rect","w":10,"h":10,"when":")" + bad + R"("}]})";
+    CHECK(!carregarTexto(invalid, err, sizeof err), "recusa when inválido: %s", bad);
+    facePackUnload();
+  }
+
+  UiState st = {};
+  st.timeOk = st.weatherOn = st.wx.ok = true;
+  st.now = dataCivil(2026, 12, 24);
+  st.wx.press = 1013;
+  const std::string calendar = start + layer + "{WK}/{time.moon}" + second + "{time.illum}/{PRESS}" + end;
+  const std::string literal = start + layer + "52/4" + second + "100/1013" + end;
+  if (!carregarTexto(literal, err, sizeof err)) {
+    CHECK(false, "pacote de referência: %s", err);
+    return;
+  }
+  facePackRender(st, true);
+  const std::vector<uint16_t> expected(std::begin(tela->px), std::end(tela->px));
+  if (!carregarTexto(calendar, err, sizeof err)) {
+    CHECK(false, "pacote de calendário: %s", err);
+    return;
+  }
+  facePackRender(st, true);
+  CHECK(std::equal(expected.begin(), expected.end(), tela->px) && tela->px[0] == 0xf800, "texto e camada de lua cheia");
+  st.now = dataCivil(2026, 12, 9);
+  st.wx.press = 0;
+  facePackRender(st, false);
+  CHECK(tela->px[0] == 0x001f, "sprite da Lua nova substitui o da Lua cheia na mudança de data");
+  const std::vector<uint16_t> incremental(std::begin(tela->px), std::end(tela->px));
+  const std::string moonNew = start + layer + "50/0" + second + "0/--" + end;
+  if (!carregarTexto(moonNew, err, sizeof err)) {
+    CHECK(false, "pacote de referência da Lua nova: %s", err);
+    return;
+  }
+  facePackRender(st, true);
+  CHECK(std::equal(incremental.begin(), incremental.end(), tela->px), "Lua nova e pressão ausente no redesenho incremental");
+  st.timeOk = false;
+  facePackRender(st, false);
+  CHECK(tela->px[0] == 0, "camadas da Lua somem sem hora válida");
+  facePackUnload();
+}
+
+// 1.28.0: céu no "when", previsão {F1_*} a {F4_*} e a Lua espelhada no hemisfério sul
+static void ceuPrevisaoPacote(Tela *tela) {
+  char err[128];
+  UiState st = {};
+  st.timeOk = st.weatherOn = st.wx.ok = true;
+  st.now = dataCivil(2026, 12, 24);
+  static const char *const CEU[5] = {"clear", "clouds", "fog", "snow", "storm"};
+  // códigos WMO que o Open-Meteo usa e a condição esperada (-1 = nenhuma das cinco)
+  const int wmo[][2] = {{0, 0}, {1, 0}, {2, 1}, {3, 1}, {45, 2}, {48, 2}, {51, -1}, {57, -1}, {61, -1}, {67, -1}, {71, 3}, {77, 3},
+                        {80, -1}, {82, -1}, {85, 3}, {86, 3}, {95, 4}, {96, 4}, {99, 4}};
+  for (int i = 0; i < 5; i++) {
+    const std::string js = std::string(R"({"format":1,"id":"ceu","bg":"#000000","layers":[{"type":"rect","x":0,"y":0,"w":9,"h":9,"color":"#ff0000","when":")") + CEU[i] + "\"}]}";
+    if (!carregarTexto(js, err, sizeof err)) { CHECK(false, "pacote do céu: %s", err); return; }
+    for (const auto &c : wmo) {
+      st.wx.code = c[0];
+      facePackRender(st, true);
+      CHECK((tela->px[0] == 0xf800) == (c[1] == i), "when %s no código %d", CEU[i], c[0]);
+    }
+    st.wx.code = wmo[i == 0 ? 0 : i == 1 ? 3 : i == 2 ? 4 : i == 3 ? 10 : 16][0];
+    st.wx.ok = false;
+    facePackRender(st, true);
+    CHECK(tela->px[0] == 0, "when %s sem clima", CEU[i]);
+    st.wx.ok = true;
+  }
+  auto texto = [&](const char *t) {
+    const std::string js = std::string(R"({"format":1,"id":"prev","bg":"#000000","layers":[{"type":"text","x":0,"y":20,"size":1,"text":")") + t + "\"}]}";
+    if (!carregarTexto(js, err, sizeof err)) { CHECK(false, "pacote da previsão: %s", err); return std::vector<uint16_t>(); }
+    facePackRender(st, true);
+    return std::vector<uint16_t>(std::begin(tela->px), std::end(tela->px));
+  };
+  st.wx.nd = 5;  // quinta: amanhã é sexta e, na virada da semana, domingo é o F3
+  st.wx.d[1] = {0, -3, 104, 80};
+  st.wx.d[3] = {0, 18, 29, 255};
+  CHECK(texto("{F1_WD} {F1_TMAX} {F1_TMIN} {F1_RAIN}") == texto("SEX 104 -3 80"), "previsão de amanhã");
+  CHECK(texto("{F3_WD} {F3_TMAX} {F3_RAIN}") == texto("DOM 29 --"), "virada da semana e chuva sem dado");
+  st.wx.nd = 2;
+  CHECK(texto("{F1_TMAX}/{F2_TMAX}/{F4_RAIN}") == texto("104/--/--"), "menos dias do que o pedido");
+  st.wx.nd = 0;
+  CHECK(texto("{F1_TMAX}") == texto("--"), "sem previsão");
+  CHECK(texto("{F0_TMAX}{F5_TMAX}{F1_X}") == texto(""), "nomes que não existem ficam vazios");
+  st.timeOk = false;
+  CHECK(texto("{F1_WD}") == texto("--"), "dia da semana sem hora");
+  st.timeOk = true;
+  const std::string lua = R"({"format":1,"id":"lua","bg":"#000000","sprites":{"c":{"pal":{"x":"#ff0000"},"px":["x"]},"m":{"pal":{"x":"#0000ff"},"px":["x"]}},"layers":[{"type":"sprite","x":0,"y":0,"sprite":"c","when":"time.moon=2"},{"type":"sprite","x":0,"y":0,"sprite":"m","when":"time.moon=6"},{"type":"rect","x":9,"y":0,"w":2,"h":2,"color":"#ff0000","when":"time.moon=2"}]})";
+  if (!carregarTexto(lua, err, sizeof err)) { CHECK(false, "pacote da Lua: %s", err); return; }
+  st.now = dataCivil(2026, 12, 17);
+  st.lat10 = 515;
+  facePackRender(st, true);
+  CHECK(tela->px[0] == 0xf800 && tela->px[9] == 0xf800, "quarto crescente no norte");
+  st.lat10 = -235;
+  facePackRender(st, true);
+  CHECK(tela->px[0] == 0x001f && tela->px[9] == 0xf800, "quarto crescente no sul: desenho espelhado, fase igual");
+  facePackUnload();
+}
+
 static void referencias(Tela *tela) {
   const std::string js =
     "{\"format\":2,\"id\":\"ref\",\"bg\":\"#000000\",\"layers\":["
@@ -573,8 +708,12 @@ static void exemplos(Tela *tela) {
     {"../docs/exemplos/musica-player.json", "miniapps-estados/musica-player.json", "mu_art,mu_dur,mu_pos,mu_st,mu_tit"},
     {"../docs/exemplos/musica-vidro.json", "miniapps-estados/musica-vidro.json", "mu_art,mu_dur,mu_pos,mu_st,mu_tit"},
     {"../docs/exemplos/musica-mini.json", "miniapps-estados/musica-mini.json", "mu_art,mu_dur,mu_pos,mu_st,mu_tit"},
+    {"../miniapps/social/social-contador.json", "miniapps-estados/social-contador.json", "so_n,so_r"},
+    {"../miniapps/ar-sol/ar-sol.json", "miniapps-estados/ar-sol.json", "as_ar,as_uv"},
+    {"../miniapps/agenda/agenda.json", "miniapps-estados/agenda.json", "ag_h,ag_t"},
+    {"../miniapps/cotacao/cotacao.json", "miniapps-estados/cotacao.json", "ct_m,ct_v"},
   };
-  std::vector<std::vector<std::string>> enviosCasos[6];
+  std::vector<std::vector<std::string>> enviosCasos[sizeof(casos) / sizeof(casos[0])];
   appDataClear();
   UiState st = estado();
   st.ms = 0xFFFF0000u;  // atravessa a volta do millis()
@@ -625,8 +764,9 @@ static void exemplos(Tela *tela) {
     caso++;
   }
   // os quatro exemplos (casa 12 + música 5 = 17 campos). O Uso de IA usa 9: 8 de uso e ritmo (um envio) e tk_ale, dos
-  // hooks do Claude Code (o Antigravity, quando aparece, soma mais 2 no mesmo envio). 17 + 9 = 26 de 30. O envio recusado é
-  // recusado inteiro, e o que já estava gravado fica como está.
+  // hooks do Claude Code (o Antigravity, quando aparece, soma mais 2 no mesmo envio). 17 + 9 = 26 de 30. O Social usa 2
+  // (so_n, so_r): 28, e os 2 do Antigravity fecham 30. O envio recusado é recusado inteiro, e o que já estava gravado fica
+  // como está.
   appDataClear();
   for (int k = 0; k < 4; k++) {
     CHECK(enviosCasos[k].size() > 1 && !enviosCasos[k][1].empty(), "%s sem primeiro estado de dados", casos[k].estados);
@@ -640,7 +780,8 @@ static void exemplos(Tela *tela) {
     if (uso == nullptr) {
       const char *alerta = put(ia[7][1], st.ms);
       CHECK((alerta == nullptr) == cabeAlerta, "tk_ale junto com a casa, a musica e o tokensmall: armazem de %d campos, esperado %s", (int)APPDATA_FIELDS, cabeAlerta ? "caber" : "recusar");
-      CHECK(!put("{\"ttl\":900,\"values\":{\"ex1\":1,\"ex2\":2,\"ex3\":3,\"ex4\":4}}", st.ms), "4 extras fecham 30");
+      CHECK(!put(enviosCasos[6][1][0], st.ms), "social (2 campos) junto com a casa, a musica e o tokensmall: nao coube");
+      CHECK(!put("{\"ttl\":900,\"values\":{\"tk_a5\":\"91\",\"tk_a5r\":\"1h10\"}}", st.ms), "os 2 do Antigravity fecham 30");
       CHECK(put("{\"ttl\":900,\"values\":{\"extra31\":1}}", st.ms), "o 31o campo deveria ser recusado");
     }
     appDataClear();
@@ -852,6 +993,8 @@ int main(int argc, char **argv) {
   parcial_e_atomico();
   volta_do_millis();
   pacote(tela, arq);
+  calendarioPacote(tela);
+  ceuPrevisaoPacote(tela);
   referencias(tela);
   campos();
   varredura();

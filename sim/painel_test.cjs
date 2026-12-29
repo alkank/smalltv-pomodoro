@@ -383,8 +383,10 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   assert(/fila\.sort\(\(a,b\)=>a\[0\]-b\[0\]\)\.forEach\(\(\[,i,u\]\)=>qload\(i,u,\(\)=>\{\},1\)\)/.test(html), 'files() enfileira as fotos com prioridade, por tamanho');
   const fsrc = html.slice(html.indexOf('function files()'), html.indexOf('function photoSheet('));
   assert(html.includes('.skel{') && html.includes('img.sk{') && fsrc.includes("class=\"sk\"") && fsrc.includes("d.className='skel'") && !fsrc.includes('loading="lazy"'), 'files() usa skeleton e img.sk sem loading=lazy na fila');
+  assert(/\.scr\{[^}]*aspect-ratio:1/.test(html), '.scr precisa de aspect-ratio:1 para os skeletons não colapsarem');
+  assert(/img\.sk\{[^}]*filter:blur\(/.test(html) && html.includes('.scr.lq::before{') && html.includes('__LQIP__'), 'blur-up LQIP esperado em web/index.html');
   assert(/function photoSheet[^\n]*i\.src=fsUrl\(x\)/.test(html), 'a foto aberta usa a mesma URL da grade');
-  assert(/fetch\('\/fs\?f='\+encodeURIComponent\(fl\[i\]\.n\),\{cache:'no-cache'\}\)/.test(html), 'o backup baixa o arquivo atual, sem o cache de 30 dias');
+  assert(/pega\('\/fs\?f='\+encodeURIComponent\(fl\[i\]\.n\),[^\n]*\{cache:'no-cache'\}\)/.test(html), 'o backup baixa o arquivo atual, sem o cache de 30 dias');
   const portal = fs.readFileSync(path.join(__dirname, '../smalltv-pomodoro/modulos/web_portal.cpp'), 'utf8');
   assert(/max-age=2592000/.test(portal), '/fs guarda por 30 dias');
   console.log('painel: fotos na frente da fila (menores primeiro), mesma URL com tamanho na grade e na foto aberta, backup sem cache');
@@ -407,6 +409,12 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   assert(bf.includes("si.src=SITE+'miniapps/'+encodeURIComponent(id)+'-estados.png'"), 'endereço da tira de estados');
   const apf = html.slice(html.indexOf("$('pkf').onchange=$('apf').onchange="), html.indexOf('// o pacote pede uma versão mínima'));
   assert(apf.indexOf("CATALOG+id+'.png'") < apf.indexOf("SITE+'miniapps/'+id+'.png'"), 'instalação só com JSON: catálogo antes da capa do miniapp');
+  const pvSrc = html.match(/const pvLang=([^\n]+);/)[1], flSrc = html.match(/const faceLangUrls=([^\n]+);/)[1];
+  const mkFl = (LG, st, lpCode) => new Function('LG', 'LANGS', 'st', 'lpCode', 'SITE', 'CATALOG', 'const pvLang=' + pvSrc + ';const faceLangUrls=' + flSrc + ';return faceLangUrls')(LG, ['pt','en','es','de','ru','fr'], st, lpCode, 'https://site/', 'https://catalog/');
+  assert.deepStrictEqual(mkFl(0, null, null)({ t: 3 }, ['https://site/img/faces/face-3.png', null]), ['https://site/img/faces/face-3.png', null], 'pt mantém a URL padrão');
+  assert.deepStrictEqual(mkFl(1, null, null)({ t: 3 }, ['https://site/img/faces/face-3.png', null]), ['https://site/img/faces/en/face-3.png', 'https://site/img/faces/face-3.png', null], 'en tenta prévia traduzida antes do fallback');
+  assert.deepStrictEqual(mkFl(1, null, null)({ src: 'https://catalog/koi.png' }, ['https://catalog/koi.png', null]), ['https://catalog/en/koi.png', 'https://catalog/koi.png', null], 'galeria tenta pasta do idioma antes do fallback');
+  assert.deepStrictEqual(mkFl(1, { cfg: { lang: 6 } }, () => 'ko')({ t: 3 }, ['https://site/img/faces/face-3.png', null]), ['https://site/img/faces/ko/face-3.png', 'https://site/img/faces/face-3.png', null], 'lang 6 usa código do pacote');
   const dict = JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n.json'), 'utf8')).dict;
   assert.deepStrictEqual(dict['Lê'], ['Reads', 'Lee']);
   console.log('painel: miniapp reserva capa no site antes do catálogo, mostrador comum não; tira some no erro e "Lê" está traduzido');
@@ -462,7 +470,7 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
       pushState: (a, b, u) => { pilha.splice(++pos); pilha.push(u); location.pathname = u },
     };
     const voltar = () => { location.pathname = pilha[--pos]; ouvintes.popstate() };
-    const addEventListener = (n, f) => ouvintes[n] = f, poll = () => {};
+    const addEventListener = (n, f) => ouvintes[n] = f, poll = () => {}, sessLoad = () => {};
     let ABAS, abaUrl, abaPronta, tab;
     eval(abas.replace('const ', '').replace(',abaUrl=', ';abaUrl=').replace(';let abaPronta=0', ';abaPronta=0') +
       'tab=i=>{curTab=i;trocas.push(i);' + end + '};' + ini.replace(/localStorage/g, 'ls'));
@@ -484,3 +492,125 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   assert(!/hashchange|location\.hash/.test(html), 'sem endereço por #');
   console.log('painel: endereço por aba (/clock, /focus, /photos, /settings, /miniapps) vale mais que a aba guardada, e o voltar volta de aba');
 }
+
+// Botão "Atualizar": o doUpdate manda o firmware por XMLHttpRequest (para mostrar o progresso), que não passa pelo
+// fetch que põe o X-SmallTV; o /update (authOk -> panelOk) recusa sem ele. Roda o doUpdate real e confere os cabeçalhos.
+{
+  const ota = fs.readFileSync(path.join(__dirname, '../smalltv-pomodoro/modulos/ota_update.cpp'), 'utf8');
+  assert(/auto authOk = \[\] \{\s*if \(!panelOk\(\)\) return false;/.test(ota), 'o POST /update exige panelOk (X-SmallTV)');
+  const ini = html.indexOf('async function doUpdate(){'), fim = html.indexOf('\n// ---------- backup', ini);
+  assert(ini > 0 && fim > ini, 'doUpdate no painel');
+  const rodar = async (upd) => {
+    const enviados = [], el = () => ({ style: {}, classList: { add() {}, remove() {} }, querySelector: () => ({ style: {} }), textContent: '', innerHTML: '' });
+    class XHR {
+      constructor() { this.h = {}; this.upload = {} }
+      open(m, u) { this.m = m; this.u = u }
+      setRequestHeader(k, v) { this.h[k] = v }
+      send(b) { enviados.push({ m: this.m, u: this.u, h: this.h, b }); this.status = 200; this.responseText = 'Update Success! Rebooting...'; this.onload() }
+    }
+    const blob = { size: 4 }, fetch = async () => ({ blob: async () => blob });
+    let erro = null;
+    const f = new Function('UPD', 'st', 'confirm', 't', '$', 'fetch', 'SITE', 'FormData', 'XMLHttpRequest', 'toast', 'showUpdate', 'location', 'setTimeout', 'backup',
+      'let updating=false;' + html.slice(ini, fim) + ';return doUpdate');
+    const doUpdate = f(upd, { fs: { l2: 1 } }, () => true, (s, ...a) => s.replace(/\{(\d)\}/g, (_, i) => a[i]), el, fetch, 'https://x/',
+      class { append() {} }, XHR, m => { erro = m }, () => {}, { reload() {} }, () => {}, async () => true);
+    await doUpdate();
+    return { enviados, erro };
+  };
+  (async () => {
+    for (const gz of [0, 1]) {
+      const r = await rodar(gz ? { version: '9.9.9', gz: 'f.bin.gz', gzsig: 'AAA', gzsize: 4 } : { version: '9.9.9', file: 'f.bin', sig: 'BBB', size: 4 });
+      assert.strictEqual(r.erro, null, 'atualização sem erro: ' + r.erro);
+      assert.strictEqual(r.enviados.length, 1, 'um POST');
+      const e = r.enviados[0];
+      assert.deepStrictEqual([e.m, e.u], ['POST', '/update']);
+      assert.strictEqual(e.h['X-SmallTV'], '1', 'o XHR do botão Atualizar leva X-SmallTV (' + (gz ? '.gz' : '.bin') + ')');
+      assert.strictEqual(e.h['X-Firmware-Sig'], gz ? 'AAA' : 'BBB', 'e a assinatura do arquivo certo');
+    }
+    console.log('painel: o botão Atualizar manda X-SmallTV e a assinatura no POST /update (.bin e .bin.gz)');
+  })().catch(e => { console.error(e); process.exit(1) });
+}
+// Backup do painel: só vale como completo (true) se TODAS as partes vieram; uma falha calada aqui vira perda de dados.
+(async () => {
+  const i = html.indexOf('async function backup(){'), src = html.slice(i, html.indexOf('\nfunction migDone()', i));
+  const cheio = () => ({
+    '/api/state': { ver: '1.28.0', cfg: { theme: 1, lock: 1 } }, '/api/stats': { days: [1] }, '/api/sessoes': { set: 1, l: 'a' },
+    '/api/hooks': { start: 'x' }, '/api/faces': [{ pkg: 'meu', n: 'Meu' }, { n: 'LCD' }], '/api/files': { files: [{ n: '/image/a.jpg', s: 3 }] },
+    '/fs?f=%2Fimage%2Fa.jpg': new Uint8Array([1, 2, 3]).buffer });
+  const roda = async (muda = {}) => {
+    const R = { ...cheio(), ...muda }, avisos = [], toasts = [], arquivos = [], pedidos = {};
+    const fetch = async u => {
+      pedidos[u] = (pedidos[u] || 0) + 1;
+      let r = R[u]; if (typeof r == 'function') r = r(pedidos[u]);
+      if (r === 'rede') throw new TypeError('Failed to fetch');
+      const st = typeof r == 'number' ? r : 200;
+      return { ok: st == 200, status: st, json: async () => r, arrayBuffer: async () => r };
+    };
+    const t = (k, ...a) => k.replace(/\{(\d)\}/g, (_, n) => a[n]);
+    const f = new Function('fetch', 'document', 'URL', 'Blob', 'setTimeout', 'toast', 'alert', 't', 'b64', 'sessionCheck', 'FACES', src + ';return backup')(
+      fetch, { querySelector: () => null, createElement: () => ({ click() {} }) }, { createObjectURL: () => 'x', revokeObjectURL() {} },
+      class { constructor(p) { arquivos.push(JSON.parse(p[0])); } }, (fn, ms) => ms < 10000 && fn(), x => toasts.push(x), x => avisos.push(x), t,
+      b => Buffer.from(b).toString('base64'), l => ({ lista: l }), []);
+    return { ok: await f(), avisos, toasts, arq: arquivos[0], pedidos };
+  };
+  let r = await roda();
+  assert.strictEqual(r.ok, true); assert.deepStrictEqual(r.avisos, []);
+  assert.deepStrictEqual(r.arq.faces, ['meu'], 'a lista de mostradores vem do relógio, não da tela');
+  assert.deepStrictEqual(r.arq.media, [{ n: '/image/a.jpg', d: 'AQID' }]);
+  assert.strictEqual(r.arq.sessoes, 'a'); assert(!('lock' in r.arq.cfg));
+  for (const [u, nome] of [['/api/stats', 'Histórico'], ['/api/sessoes', 'Sessões'], ['/api/hooks', 'Avisos'], ['/api/faces', 'Mostradores'], ['/api/files', 'Fotos e GIFs'], ['/fs?f=%2Fimage%2Fa.jpg', 'Fotos e GIFs (a.jpg)']])
+    for (const falha of [500, 'rede']) {
+      r = await roda({ [u]: falha });
+      assert.strictEqual(r.ok, false, `${u} (${falha}) não pode passar por backup completo`);
+      assert(r.arq && r.avisos.length == 1 && r.avisos[0].includes('Faltou: ' + nome + '.'), `${u}: o aviso diz o que faltou`);
+      assert.strictEqual(r.pedidos[u], 3, `${u}: três tentativas`);
+      assert(!r.toasts.some(x => x.startsWith('Backup salvo')), `${u}: sem mensagem de sucesso`);
+    }
+  r = await roda({ '/fs?f=%2Fimage%2Fa.jpg': new Uint8Array([1]).buffer });
+  assert.strictEqual(r.ok, false, 'foto cortada no meio não conta como salva'); assert.deepStrictEqual(r.arq.media, []);
+  {  // o relógio saiu da rede no meio das fotos: para depois de 3, sem repetir a espera em cada uma
+    const files = [...Array(9)].map((_, k) => ({ n: `/image/${k}.jpg`, s: 1 })), muda = { '/api/files': { files } };
+    for (const x of files) muda['/fs?f=' + encodeURIComponent(x.n)] = 'rede';
+    r = await roda(muda);
+    assert.strictEqual(r.ok, false); assert.strictEqual(Object.keys(r.pedidos).filter(u => u.startsWith('/fs')).length, 3);
+    assert(r.avisos[0].includes('Fotos e GIFs (0.jpg, 1.jpg, 2.jpg, +6)'), r.avisos[0]);
+  }
+  r = await roda({ '/api/hooks': n => n < 3 ? 'rede' : { start: 'x' } });
+  assert.strictEqual(r.ok, true, 'uma falha passageira é repetida');
+  r = await roda({ '/api/sessoes': 404 });
+  assert.strictEqual(r.ok, true, 'firmware antigo sem /api/sessoes não é falha'); assert(!('sessoes' in r.arq));
+  r = await roda({ '/api/state': 500 });
+  assert.strictEqual(r.ok, false); assert(!r.arq, 'sem os ajustes não há arquivo');
+  console.log('painel: backup só vale como completo com todas as partes; falha avisa o que faltou');
+})().catch(e => { console.error(e); process.exit(1); });
+
+// Restaurar backup: o mostrador que falta vem da galeria; se não está lá, da loja de miniapps; um download que falha conta como perdido
+(async () => {
+  const i = html.indexOf("$('rbk').onchange="), fim = html.indexOf('// ---------- avisos de fim de fase', i);
+  const j = html.indexOf('async function runSteps('), passos = html.slice(j, html.indexOf('\n', j));
+  const instalar = async (faces, falha) => {
+    const pedidos = [], avisos = [], rbk = {}, resp = (corpo, ok = true) => ({ ok, status: ok ? 200 : 404, json: async () => corpo, text: async () => '', blob: async () => new Blob([JSON.stringify(corpo)]) });
+    const rede = async (u, o) => {
+      if (o && o.method === 'POST') { pedidos.push(JSON.parse(await o.body.get('face').text()).id); return resp({}); }
+      if (u === 'G/index.json') return falha === 'galeria' ? Promise.reject(new TypeError('rede')) : resp({ faces: [{ id: 'gato', file: 'gato.json', preview: 'gato.png' }] });
+      if (u === 'L/index.json') return resp({ apps: [{ id: 'musica-mini', file: 'musica-mini.json', preview: 'musica-mini.png' }] });
+      return resp({ id: u.replace(/^.*\/|\.json$/g, '') }, u !== falha);
+    };
+    new Function('$', 'FACES', 'CATALOG', 'APPSCAT', 'fetch', 't', 'toast', 'alert', 'confirm', 'save', 'post', 'loadStats', 'loadFaces', 'sessLoad', 'files', 'st', 'filled', 'migDone', passos + html.slice(i, fim))(
+      () => rbk, [], 'G/', 'L/', rede, (s, ...a) => s.replace('{0}', a[0]), x => avisos.push(x), x => avisos.push(x), () => true, async () => {}, async () => resp({}), async () => {}, async () => {}, async () => {}, () => {}, null, false, () => {});
+    await rbk.onchange({ target: { value: '', files: [{ text: async () => JSON.stringify({ app: 'smalltv-pomodoro', cfg: { theme: 1 }, faces }) }] } });
+    return { pedidos, fim: avisos.pop() };
+  };
+  let r = await instalar(['gato', 'musica-mini']);
+  assert.deepStrictEqual(r.pedidos, ['gato', 'musica-mini']);
+  assert.strictEqual(r.fim, 'Backup restaurado');
+  r = await instalar(['gato', 'musica-mini'], 'galeria');   // sem a galeria, a loja continua valendo
+  assert.deepStrictEqual(r.pedidos, ['musica-mini']);
+  assert(r.fim.includes('1 mostrador(es)'), r.fim);
+  r = await instalar(['musica-mini'], 'L/musica-mini.json');   // 404 no arquivo: não instala a página de erro
+  assert.deepStrictEqual(r.pedidos, []);
+  assert(r.fim.includes('1 mostrador(es)'), r.fim);
+  r = await instalar(['feito-por-mim']);
+  assert(r.fim.includes('1 mostrador(es)'), r.fim);
+  console.log('painel: restaurar backup busca o que falta na galeria e na loja de miniapps');
+})().catch(e => { console.error(e); process.exit(1); });

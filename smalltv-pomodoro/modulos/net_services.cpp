@@ -94,6 +94,7 @@ void mdnsLoop() {
   if (!mdnsUp || WiFi.localIP() != mdnsIp) {  // reconectou ou o IP mudou: entra de novo no grupo e se anuncia
     mdnsUp = true;
     if (mdnsJoin()) mdnsAnnounce();
+    alexaBegin();  // só faz algo se a escuta da Alexa foi fechada (netListenStop)
   }
   int len = mdnsUdp.parsePacket();
   if (len <= 0) return;
@@ -208,20 +209,27 @@ void alexaApi() {
     return;
   }
   if (!hostOk()) { deny(); return; }
-  if (server.hasHeader("Origin")) {  // o Echo não manda Origin; navegador manda: é outro site tentando mexer no timer
+  if (server.hasHeader("Origin") || server.hasHeader("Sec-Fetch-Site")) {  // o Echo não manda Origin/Sec-Fetch-Site; navegador manda: é outro site tentando mexer no timer
     server.send(403, "text/plain", "");
+    return;
+  }
+  const HTTPMethod m = server.method();
+  const String &clh = server.header("Content-Length");
+  const bool isWrite = (m == HTTP_PUT || m == HTTP_POST) && clh.length() && clh.toInt() > 0;
+  if (!isWrite && (m != HTTP_GET || req.indexOf("state") > 0)) {
+    server.send(405, "text/plain", "");
     return;
   }
   alexaSeen = millis() | 1;  // um Echo falou com o relógio (o painel mostra)
   alexaIp = server.client().remoteIP();
-  if (body.indexOf(F("devicetype")) > 0) {  // pede um usuário da API do Hue: qualquer um serve
+  if (isWrite && body.indexOf(F("devicetype")) > 0) {  // pede um usuário da API do Hue: qualquer um serve
     server.send(200, PSTR("application/json"), F("[{\"success\":{\"username\":\"2WLEDHardQrI3WHYTHoMcXHgEspsM8ZZRpSKtBQr\"}}]"));
     return;
   }
   int pos = req.indexOf("lights");
   long key = pos > 0 ? req.substring(pos + 7).toInt() : 0;
   int i = key & 127;  // índice da lâmpada na chave
-  if (req.indexOf("state") > 0 && body.length()) {
+  if (isWrite && req.indexOf("state") > 0 && body.length()) {
     server.send(200, PSTR("application/json"), F("[{\"success\":{\"/lights/1/state/\": true}}]"));
     if (i < HUE_LIGHTS) hueCommand(i, body);
     return;
@@ -249,6 +257,15 @@ void alexaBegin() {
   mac.toLowerCase();
   strlcpy(hueMac, mac.c_str(), sizeof hueMac);
   alexaUp = hueUdp.beginMulticast(WiFi.localIP(), IPAddress(239, 255, 255, 250), 1900);
+}
+
+// Fecha as escutas do .local e da Alexa durante a atualização: o laço não as atende nesse tempo, e o núcleo guardaria até
+// ~4 pacotes de cada uma na RAM que o .gz e o RSA disputam (o ESP8266httpUpdate do núcleo faz o mesmo). Se a atualização
+// não vingar, a próxima volta do mdnsLoop reabre as duas.
+void netListenStop() {
+  mdnsUdp.stop();
+  hueUdp.stop();
+  mdnsUp = alexaUp = false;
 }
 
 // responde às buscas por SSDP do Echo apontando para /description.xml

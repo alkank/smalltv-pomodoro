@@ -20,6 +20,10 @@ const MINIAPPS = [
   ['apps-seeds/tokensmall-clawd-rosto.json', 'miniapps-estados/tokensmall-clawd-rosto.json'],
   ['apps-seeds/tokensmall-trio.json', 'miniapps-estados/tokensmall-trio.json'],
   ['apps-seeds/tokensmall-combinado.json', 'miniapps-estados/tokensmall-combinado.json'],
+  ['../miniapps/social/social-contador.json', 'miniapps-estados/social-contador.json'],
+  ['../miniapps/ar-sol/ar-sol.json', 'miniapps-estados/ar-sol.json'],
+  ['../miniapps/agenda/agenda.json', 'miniapps-estados/agenda.json'],
+  ['../miniapps/cotacao/cotacao.json', 'miniapps-estados/cotacao.json'],
 ];
 
 const T = [];

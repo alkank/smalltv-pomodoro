@@ -189,12 +189,19 @@ static void tomatoScene(const UiState &s) {
   if (show) {
     const uint16_t bub = uiRgb(250, 250, 250);
     const int by0 = GROUND_Y - 52;
-    G->fillRoundRect(166, by0, 62, 30, 9, bub);
+    G->fillRoundRect(166, by0, 62, s.wx.rainIn ? 44 : 30, 9, bub);
     G->fillTriangle(168, by0 + 10, 168, by0 + 22, 156, by0 + 20, bub);
     tempText(197, by0 + 8, 2, uiRgb(40, 40, 46), s.wx.t);
-    if (s.wx.rainIn) {  // aviso embaixo do balão, com contorno para ler sobre o céu
-      textC(198, by0 + 37, 1, uiRgb(20, 30, 50), rainSoonText(s.wx.rainIn));
-      textC(197, by0 + 36, 1, uiRgb(230, 242, 255), rainSoonText(s.wx.rainIn));
+    if (s.wx.rainIn) {  // aviso dentro do balão: gota e os minutos ("30 min"), ou "chuva logo" quando não há número
+      const uint16_t drop = uiRgb(20, 96, 190);
+      const char *all = rainSoonText(s.wx.rainIn), *r = all;
+      while (*r && !(*r >= '0' && *r <= '9')) r++;
+      if (*r) {
+        const int x = 197 - (textW(r, 1) + 11) / 2;
+        G->fillTriangle(x + 3, by0 + 28, x, by0 + 34, x + 6, by0 + 34, drop);
+        G->fillCircle(x + 3, by0 + 34, 3, drop);
+        text(x + 11, by0 + 30, 1, drop, r);
+      } else textC(197, by0 + 30, 1, drop, all);
     }
   }
 }
@@ -204,7 +211,7 @@ static void tomatoBottom(const UiState &s) {
   G->fillRect(0, GROUND_Y + 10, 240, 240 - GROUND_Y - 10, soil);
   for (int i = 0; i < 14; i++) G->fillRect((i * 29 + 7) % 236, GROUND_Y + 12 + (i * 7) % 24, 3, 3, uiRgb(74, 47, 33));
   char b[40];
-  snprintf(b, sizeof b, tr("%u %s hoje  %s", "%u %s today  %s", "%u %s hoy  %s"), s.today, s.today == 1 ? tr("foco", "session", "foco") : tr("focos", "sessions", "focos"), s.ip ? s.ip : "");
+  trFmtUSS(b, sizeof b, tr("%u %s hoje  %s", "%u %s today  %s", "%u %s hoy  %s"), s.today, s.today == 1 ? tr("foco", "session", "foco") : tr("focos", "sessions", "focos"), s.ip ? s.ip : "");
   // texto com contorno escuro para ler por cima da textura da terra; a chama da sequência à esquerda
   int cx = s.streak ? 132 : 120;
   textC(cx + 1, GROUND_Y + 22, 1, uiRgb(50, 30, 20), b);

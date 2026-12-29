@@ -1,26 +1,23 @@
 {
   "pt": [
-    "Sistema de arquivos atualizado para LittleFS v2.11.3, com menor uso de RAM fixa e flash e recuperação automática no boot preservando ajustes e histórico.",
-    "Decodificador AnimatedGIF-LowMem no álbum: economiza 3,3 KB de RAM por quadro de GIF mantendo todas as validações de segurança.",
-    "Novo portal cativo de Wi-Fi (192.168.4.1) no padrão escuro do painel, com barras de sinal, senha embutida na rede escolhida e preservação/rodízio de até 3 redes Wi-Fi salvas no boot, painel e portal.",
-    "Carregamento suave no painel: miniaturas de fotos, GIFs e mostradores mostram skeleton animado enquanto carregam, sem ícone de imagem quebrada.",
-    "Tomatinho animado em dose dupla: acompanha os estados no mostrador Tomate (incluindo guarda-chuva na chuva) e ganha mostrador animado próprio na galeria.",
-    "Progresso ao vivo no OTA (barra de 20 blocos na tela e etapas no painel), abas com endereço próprio (/clock, /focus, /photos, /settings, /miniapps) e botão Voltar, além de mostradores renovados, buffer compartilhado uiOffscreen, debounce de 1,5 s e DELETE /api/notify."
+    "Céu na sua mesa: os mostradores novos Observatório e Chalé mostram a fase da Lua, o céu de agora e a previsão dos próximos dias.",
+    "Tela: o tomatinho do mostrador Tomate agora se mexe e abre o guarda-chuva quando vai chover. Os textos ganharam acentos, e o relógio mostra uma barra de progresso enquanto atualiza.",
+    "Wi-Fi e painel: a página de conexão tem visual novo e guarda até três redes. Cada aba tem endereço próprio, o botão voltar do celular funciona, e as fotos aparecem sem ícone quebrado enquanto carregam.",
+    "Idiomas: a tela aceita pacotes de chinês e coreano, em teste, além de português, inglês, espanhol, francês, alemão e russo. O painel também abre mais rápido.",
+    "Mais segurança para os seus dados: o relógio tenta recuperar a memória preservando ajustes e histórico, os GIFs usam menos memória, e o painel avisa quando um backup ficou incompleto."
   ],
   "en": [
-    "Upgraded filesystem to LittleFS v2.11.3 with lower static RAM/flash usage and automatic corruption recovery on boot keeping settings and history intact.",
-    "AnimatedGIF-LowMem decoder for the album: saves 3.3 KB of transient RAM per GIF frame while preserving all safety checks.",
-    "Redesigned dark Wi-Fi captive portal (192.168.4.1) matching the web panel, plus full support for up to 3 saved Wi-Fi networks across boot, panel and portal.",
-    "Skeleton shimmer loading and smooth image fade-in for photos, GIFs and clock faces, eliminating broken-image icons while items queue.",
-    "Animated little tomato in the built-in Tomato face (including umbrella in the rain) and its own animated gallery face (day, goal, rain, night).",
-    "Live OTA progress bar on clock and panel, per-tab URLs (/clock, /focus, /photos, /settings, /miniapps) with Back button support, refreshed fullscreen faces, shared uiOffscreen buffer, 1.5 s save debounce, and DELETE /api/notify."
+    "The sky on your desk: the new Observatory and Cabin faces show the Moon phase, the sky right now and the forecast for the next days.",
+    "Screen: the little tomato on the Tomato face now moves and opens an umbrella when rain is coming. On-screen text now has accents, and the clock shows a progress bar while it updates.",
+    "Wi-Fi and panel: the connection page has a new look and remembers up to three networks. Each tab has its own address, the phone's back button works, and photos load without a broken image icon.",
+    "Languages: the screen accepts Chinese and Korean packs, in testing, besides English, Portuguese, Spanish, French, German and Russian. The panel also opens faster.",
+    "Better care for your data: the clock tries to recover its storage while keeping settings and history, GIFs use less memory, and the panel tells you when a backup is incomplete."
   ],
   "es": [
-    "Sistema de archivos actualizado a LittleFS v2.11.3, con menor uso de RAM y flash y recuperación automática en el arranque manteniendo ajustes e historial.",
-    "Decodificador AnimatedGIF-LowMem en el álbum: ahorra 3,3 KB de RAM por fotograma GIF conservando todas las comprobaciones de seguridad.",
-    "Nuevo portal cautivo Wi-Fi (192.168.4.1) con el diseño oscuro del panel web y soporte completo para conservar y alternar hasta 3 redes Wi-Fi guardadas al arrancar, en el panel y en el portal.",
-    "Carga fluida en el panel: las miniaturas de fotos, GIF y esferas muestran un esqueleto animado sin iconos rotos mientras cargan.",
-    "Tomatito animado en la esfera Tomate (con paraguas bajo la lluvia) y en su propia esfera animada de la galería (día, meta, lluvia y noche).",
-    "Progreso en vivo durante OTA, pestañas con URL propia (/clock, /focus, /photos, /settings, /miniapps) para el botón Atrás, esferas renovadas, búfer uiOffscreen, espera de 1,5 s al guardar y DELETE /api/notify."
+    "El cielo en tu mesa: las esferas nuevas Observatorio y Cabaña muestran la fase de la Luna, el cielo de ahora y el pronóstico de los próximos días.",
+    "Pantalla: el tomatito de la esfera Tomate ahora se mueve y abre el paraguas cuando va a llover. Los textos tienen acentos y el reloj muestra una barra de progreso mientras se actualiza.",
+    "Wi-Fi y panel: la página de conexión tiene un diseño nuevo y recuerda hasta tres redes. Cada pestaña tiene su propia dirección, el botón Atrás del celular funciona y las fotos cargan sin el icono de imagen rota.",
+    "Idiomas: la pantalla acepta paquetes de chino y coreano, en prueba, además de español, portugués, inglés, francés, alemán y ruso. El panel también abre más rápido.",
+    "Más cuidado con tus datos: el reloj intenta recuperar la memoria conservando ajustes e historial, los GIF usan menos memoria y el panel avisa cuando una copia de seguridad quedó incompleta."
   ]
 }

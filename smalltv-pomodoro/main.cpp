@@ -28,7 +28,40 @@
 #include "modulos/album.cpp"
 #include "modulos/notify.cpp"
 #include "modulos/ota_update.cpp"
+#include "modulos/web_auth.cpp"
+#include "modulos/web_uploads.cpp"
+#include "modulos/wifi_manager.cpp"
 #include "modulos/web_portal.cpp"
+
+static bool tftAsleep = false;
+static uint32_t tftSleepAt = 0;
+
+void tftWake() {
+  if (!tftAsleep || !tftReady) return;
+  uint32_t el = millis() - tftSleepAt;
+  if (el < 120) delay(120 - el);  // ST7789V: mínimo de 120 ms após SLPIN antes de SLPOUT
+  tft.sendCommand(ST77XX_SLPOUT);
+  delay(10);
+  tft.sendCommand(ST77XX_DISPON);
+  tftAsleep = false;
+  tftSleepAt = millis();
+  warmSent = -1;
+  warmFlush();
+  uiInvalidate();
+}
+
+static void tftSleepSync() {
+  if (!backlightOff()) {
+    tftWake();
+    return;
+  }
+  if (!tftReady || tftAsleep || vcomTestUntil || colorTestUntil) return;
+  if ((uint32_t)(millis() - tftSleepAt) < 120) return;  // mínimo entre SLPOUT e SLPIN
+  tft.sendCommand(ST77XX_DISPOFF);
+  tft.sendCommand(ST77XX_SLPIN);
+  tftAsleep = true;
+  tftSleepAt = millis();
+}
 
 Adafruit_ST7789 tft(-1, PIN_DC, PIN_RST);
 
@@ -243,7 +276,7 @@ static UiState makeState() {
   s.streak = statsStreak;
   s.best = statsBest;
   s.weatherOn = cfg.weatherOn && cfg.city[0];
-  s.wx = {wx.ok, wx.t, wx.tmin, wx.tmax, wx.hum, wx.code, wx.day, wx.version, wx.nd, {}, (uint8_t)(cfg.rainAlert ? wx.rainIn : 0), wxBack.fails >= 3};
+  s.wx = {wx.ok, wx.t, wx.tmin, wx.tmax, wx.hum, wx.code, wx.day, wx.version, wx.nd, {}, (uint8_t)(cfg.rainAlert ? wx.rainIn : 0), wxBack.fails >= 3, wx.press};
   memcpy(s.wx.d, wx.d, sizeof wx.d);
   s.fahr = cfg.fahr;
   if (s.fahr) {  // °F só na tela: o clima segue guardado em °C
@@ -326,7 +359,9 @@ static void renderPomodoro() {
   }
 }
 
-static void renderNotify() { uiRenderNotify(makeState(), notifyMessage()); }
+static void renderNotify() {
+  uiRenderNotify(makeState(), notifyMessage());
+}
 
 static void renderAlert() {
   // pisca a tela alternando a inversão de cores
@@ -355,10 +390,11 @@ uint32_t bootHoldUntil = 0;
 static bool bootTitleTime = false;  // o título já diz "Conectado" (a hora chegou)
 
 static void bootConnectedScreen() {
-  String addr = String(lanName[0] ? lanName : netName) + ".local";
+  char addr[24];
+  snprintf_P(addr, sizeof addr, PSTR("%s.local"), lanName[0] ? lanName : netName);
   bootTitleTime = timeValid();
   message(bootTitleTime ? tr("Conectado", "Connected", "Conectado") : tr("Acertando a hora", "Setting the time", "Ajustando la hora"),
-          addr.c_str(), WiFi.localIP().toString().c_str());
+          addr, ipString());
 }
 
 void setup() {
@@ -373,8 +409,10 @@ void setup() {
   crashLoad();
   rtcTimeRestore();  // reinício por software: a hora de antes já vale (sem confirmar) enquanto o Wi-Fi conecta
   sessionRtcLoad();  // e a sessão do Pomodoro que estava em andamento (não depois da tomada)
-  recoveryMode = boots + 1 >= 3;
-  setBootCount(recoveryMode ? 0 : boots + 1);  // a recuperação vale uma vez; o próximo reinício é normal
+  const rst_info *ri = ESP.getResetInfoPtr();
+  bool cleanSoft = ri && ri->reason == REASON_SOFT_RESTART && !crashBoot && boots == 0;
+  recoveryMode = !cleanSoft && (boots + 1 >= 3);
+  if (!cleanSoft) setBootCount(recoveryMode ? 0 : boots + 1);  // reinício limpo por software poupa 2 apagamentos de 4 KB na EEPROM
   wakeUntil = (millis() + 30000) | 1;  // boot (inclusive depois de OTA) aparece mesmo com o brilho noturno em 0
   updateBrightness(true);
 
@@ -417,6 +455,9 @@ void setup() {
     startRecovery();
     return;
   }
+  // pacote de idioma (idioma 6): só depois do fsMount, nunca na recuperação nem no início que veio de uma queda
+  // (se o pacote derruba o relógio, o próximo início fica em inglês e o painel continua acessível)
+  if (cfg.lang == LANG_PACK && fsOk && !crashBoot && langPackOpen()) uiSetLang(cfg.lang);
   diagFlashBoot();  // boot normal: uma leitura só, fora da recuperação, do loop e do caminho de atualização
   uiDrawImage = drawJpgAt;
   uiLiveImageVer = liveImageVersion;
@@ -492,6 +533,7 @@ void loop() {
     rtcTimeSave();
   }
   briFade();
+  tftSleepSync();
   // O SNTP não respondeu: pergunta de novo (com outro servidor na frente) em vez de esperar o lwIP, que leva ~15 s
   if (ntpAskAt && !bootNtpMs && ntpTries < 4 && now - ntpAskAt > 6000 && WiFi.status() == WL_CONNECTED) {
     ntpAskAt = now;
@@ -555,6 +597,7 @@ void loop() {
     viewUntil = 0;
   }
 
+  if (tftAsleep) return;  // display dormindo (SLPIN): zero tráfego SPI
   if (now - lastRender < 100) return;
   lastRender = now;
 
@@ -594,3 +637,23 @@ extern "C" void __register_frame_info(const void *, void *) {}
 #endif
 extern "C" IRAM_ATTR int stopWaveform(uint8_t) { return 0; }
 extern "C" IRAM_ATTR bool _stopPWM(uint8_t) { return false; }
+
+// Mesmo com -DNO_GLOBAL_TWOWIRE, a Adafruit BusIO inclui <Wire.h> e o arduino-cli passa Wire.cpp.o no link; antes do
+// --gc-sections, as referências de TwoWire puxavam core_esp8266_si2c.cpp.o do core.a, cujo construtor global prendia
+// static Twi twi (172 B de .bss + 112 B de flash). Estes stubs evitam puxar o si2c; o --gc-sections descarta Wire.cpp.o
+// e os próprios stubs. Se algum dia o I2C for usado, tire -DNO_GLOBAL_TWOWIRE do compilar.sh.
+#ifdef NO_GLOBAL_TWOWIRE
+extern "C" {
+void twi_init(unsigned char, unsigned char) {}
+void twi_setAddress(uint8_t) {}
+void twi_setClock(unsigned int) {}
+void twi_setClockStretchLimit(uint32_t) {}
+uint8_t twi_writeTo(unsigned char, unsigned char *, unsigned int, unsigned char) { return 4; }
+uint8_t twi_readFrom(unsigned char, unsigned char *, unsigned int, unsigned char) { return 0; }
+uint8_t twi_status() { return 0; }
+uint8_t twi_transmit(const uint8_t *, uint8_t) { return 4; }
+void twi_attachSlaveRxEvent(void (*)(uint8_t *, size_t)) {}
+void twi_attachSlaveTxEvent(void (*)(void)) {}
+void twi_enableSlaveMode(void) {}
+}
+#endif

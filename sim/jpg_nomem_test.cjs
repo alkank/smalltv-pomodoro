@@ -18,6 +18,7 @@ fs.writeFileSync(out, `#include <cmath>
 #include <ctime>
 #include <new>
 #include <string>
+#include <vector>
 #include <algorithm>
 #include "${header}"
 using std::lroundf;
@@ -34,6 +35,7 @@ static int g_samples = 0, g_nomem[2] = {0, 0};
 void diagBlkSample() { g_samples++; }
 void diagNoMem(uint8_t what) { g_nomem[what]++; }
 enum { THEME_MATRIX = 0, THEME_PACK = 200 };
+static const uint8_t LANG_PACK = 6;  // lang_pack.h
 struct { int theme = THEME_MATRIX; char facePkg[24] = "koi"; uint8_t albumClock = 0, albumInfo = 0, lang = 0, hour12 = 0, weatherOn = 0, fahr = 0; char city[32] = ""; } cfg;
 static struct { bool ok = false; float t = 0; uint8_t code = 0; bool day = true; } wx;
 bool facePackLoaded() { return g_packLoaded; }
@@ -88,10 +90,15 @@ void uiError(const char *m) { lastErr = m; }
 void uiInvalidate() {} void setLcdView(bool) {}
 ${fn('static void releaseGif(')}
 ${fn('void stopAlbum(')}
-struct { void fillScreen(int) {} } tft;
+static bool g_black = false;
+struct { void fillScreen(int) { g_black = true; } } tft;
 struct { bool exists(const String &) { return true; } } LittleFS;
 bool isGif(const String &) { return g_isGif; }
-bool validGif(const String &) { return true; }
+static int g_gifChecks = 0; static bool g_gifValid = true, g_blackAtCheck = false;
+bool validGif(const String &) { g_gifChecks++; g_blackAtCheck = g_black; return g_gifValid; }
+struct { std::vector<String> v; size_t size() const { return v.size(); } const char *operator[](size_t i) const { return v[i].c_str(); } } album;
+static constexpr size_t ALBUM_MAX_LISTA = 128;
+${source.match(/static uint32_t gifOkBits[^\n]*\n/)[0]}${source.match(/void gifOkForget\(\)[^\n]*\n/)[0]}${fn('static bool gifOkOnce(')}
 const int MAX_JPEG_DIM = 1920;
 ${fn('bool jpgDimensionsOk(')}
 static int jpgCheckDraw(JPEGDRAW *) { return 1; }
@@ -110,19 +117,19 @@ static void reset() { releaseGif(); g_err = 0; g_unloads = g_loads = 0; g_packLo
 int main() {
   reset(); CHECK(showAlbumItem("/a.jpg") && lastErr.empty() && g_decodes == 1);                    // arquivo bom: sem aviso
   reset(); g_alloc = false; CHECK(drawJpg("/a.jpg") == JPG_NOMEM);                                // new nothrow nulo
-  reset(); g_alloc = false; CHECK(showAlbumItem("/a.jpg") && lastErr == "Sem memoria p/ foto" && g_decodes == 0);
+  reset(); g_alloc = false; CHECK(showAlbumItem("/a.jpg") && lastErr == "Sem memória p/ foto" && g_decodes == 0);
   reset(); g_maxBlock = 4000; CHECK(drawJpg("/a.jpg") == JPG_NOMEM && g_decodes == 0);            // maior bloco livre pequeno
-  reset(); g_maxBlock = 4000; CHECK(showAlbumItem("/a.jpg") && lastErr == "Sem memoria p/ foto");
+  reset(); g_maxBlock = 4000; CHECK(showAlbumItem("/a.jpg") && lastErr == "Sem memória p/ foto");
   reset(); g_maxBlock = sizeof(JPEGDEC) + 1024; CHECK(drawJpg("/a.jpg") == JPG_OK);              // limite exato basta
   reset(); g_maxBlock = sizeof(JPEGDEC) + 1023; CHECK(drawJpg("/a.jpg") == JPG_NOMEM);
   reset(); g_open = false; CHECK(drawJpg("/b.jpg") == JPG_BAD);                                   // arquivo recusado ao abrir
-  reset(); g_open = false; CHECK(showAlbumItem("/b.jpg") && lastErr == "JPG invalido");
-  reset(); g_decode = false; CHECK(showAlbumItem("/b.jpg") && lastErr == "JPG invalido");         // recusado ao decodificar
+  reset(); g_open = false; CHECK(showAlbumItem("/b.jpg") && lastErr == "JPG inválido");
+  reset(); g_decode = false; CHECK(showAlbumItem("/b.jpg") && lastErr == "JPG inválido");         // recusado ao decodificar
   // tabelas do decodificador sem memória (open ou DecodeJPEG devolve JPEG_ERROR_MEMORY): é falta de RAM, não arquivo ruim
   reset(); g_decode = false; g_err = JPEG_ERROR_MEMORY; CHECK(drawJpg("/a.jpg") == JPG_NOMEM && validJpg("/a.jpg") == JPG_NOMEM);
-  reset(); g_decode = false; g_err = JPEG_ERROR_MEMORY; CHECK(showAlbumItem("/a.jpg") && lastErr == "Sem memoria p/ foto");
+  reset(); g_decode = false; g_err = JPEG_ERROR_MEMORY; CHECK(showAlbumItem("/a.jpg") && lastErr == "Sem memória p/ foto");
   reset(); g_open = false; g_err = JPEG_ERROR_MEMORY; CHECK(drawJpg("/a.jpg") == JPG_NOMEM && validJpg("/a.jpg") == JPG_NOMEM);
-  reset(); g_open = false; g_err = JPEG_ERROR_MEMORY; CHECK(showAlbumItem("/a.jpg") && lastErr == "Sem memoria p/ foto");
+  reset(); g_open = false; g_err = JPEG_ERROR_MEMORY; CHECK(showAlbumItem("/a.jpg") && lastErr == "Sem memória p/ foto");
   reset(); g_decode = false; g_err = JPEG_DECODE_ERROR; CHECK(drawJpg("/b.jpg") == JPG_BAD && validJpg("/b.jpg") == JPG_BAD);  // estragado continua BAD
   reset(); CHECK(validJpg("/a.jpg") == JPG_OK);
   reset(); g_open = false; CHECK(validJpg("/b.jpg") == JPG_BAD);
@@ -143,7 +150,7 @@ int main() {
   reset(); g_isGif = true; g_packLoaded = true; g_freeHeap = GIF_NEED; g_maxBlock = GIF_BLK; CHECK(showAlbumItem("/a.gif") && g_unloads == 0 && g_packLoaded);  // 4 blocos separados cabem sem despejar o pacote
   reset(); g_isGif = true; g_packLoaded = true; g_freeHeap = GIF_NEED; g_maxBlock = GIF_BLK - 1; CHECK(showAlbumItem("/a.gif") && g_unloads == 1 && !g_packAtAlloc && lastErr.empty() && gif != nullptr);
   reset(); g_isGif = true; g_packLoaded = true; g_freeHeap = GIF_NEED - 1; g_maxBlock = GIF_BLK; CHECK(showAlbumItem("/a.gif") && g_unloads == 1 && !g_packAtAlloc && lastErr.empty() && gif != nullptr);
-  reset(); g_isGif = true; g_packLoaded = true; g_freeHeap = g_maxBlock = 100; g_alloc = false; CHECK(showAlbumItem("/a.gif") && g_unloads == 1 && lastErr == "Sem memoria p/ GIF");  // nem sem o pacote: aviso, sem travar
+  reset(); g_isGif = true; g_packLoaded = true; g_freeHeap = g_maxBlock = 100; g_alloc = false; CHECK(showAlbumItem("/a.gif") && g_unloads == 1 && lastErr == "Sem memória p/ GIF");  // nem sem o pacote: aviso, sem travar
   // ---- volta ao relógio: recarrega sem mexer no tema, com nova tentativa em 2 s ----
   reset(); cfg.theme = THEME_MATRIX; packEnsureLoaded(); CHECK(g_loads == 0);                                  // mostrador embutido: nada a recarregar
   reset(); cfg.theme = THEME_PACK; g_packLoaded = true; packEnsureLoaded(); CHECK(g_loads == 0);               // já carregado
@@ -170,13 +177,21 @@ int main() {
     g_now += 200;
   }
   albumLoop();
-  CHECK(gif == nullptr && inAlbum && g_nomem[1] == 1 && lastErr == "Sem memoria p/ GIF");
+  CHECK(gif == nullptr && inAlbum && g_nomem[1] == 1 && lastErr == "Sem memória p/ GIF");
   reset(); g_isGif = true; g_packLoaded = true; g_recoverOnUnload = true; CHECK(showAlbumItem("/a.gif") && gif != nullptr && inAlbum);
   g_gifPlayR = -1; g_gifErr = GIF_ERROR_MEMORY; albumLoop(); CHECK(g_unloads == 1 && gif != nullptr && g_nomem[1] == 0 && nextFrameAt == g_now + 200);
   g_now += 200; albumLoop(); CHECK(gif != nullptr && g_nomem[1] == 0 && lastErr.empty());  // a repetição com o pacote fora funcionou
   reset(); g_isGif = true; CHECK(showAlbumItem("/a.gif") && gif != nullptr && inAlbum);
   g_gifPlayR = -1; g_gifErr = GIF_DECODE_ERROR; albumLoop();
   CHECK(gif == nullptr && !inAlbum && g_nomem[1] == 0 && lastErr.empty());
+  // ---- conferência do GIF: uma vez por boot para o que está no álbum, com a tela anterior ainda no lugar ----
+  reset(); g_isGif = true; g_gifPlayR = 1; album.v.assign(40, "/image/x.gif"); album.v[39] = "/image/b.gif"; gifOkForget();
+  g_gifChecks = 0; g_black = false; CHECK(showAlbumItem("/image/b.gif") && g_gifChecks == 1 && !g_blackAtCheck);
+  CHECK(showAlbumItem("/image/b.gif") && g_gifChecks == 1);                     // já conferido (posição 39: segunda palavra de bits)
+  CHECK(showAlbumItem("/image/x.gif") && g_gifChecks == 2);                     // outro arquivo confere
+  CHECK(showAlbumItem("/gif/fora.gif") && showAlbumItem("/gif/fora.gif") && g_gifChecks == 4);  // fora da lista: sempre
+  gifOkForget(); g_gifValid = false; CHECK(!showAlbumItem("/image/b.gif") && !showAlbumItem("/image/b.gif") && g_gifChecks == 6);  // trocado por um ruim: recusado, e o recusado nunca é lembrado
+  g_gifValid = true;
   puts("jpg_nomem: ok"); return 0;
 }
 `);

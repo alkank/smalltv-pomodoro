@@ -6,8 +6,11 @@
 // cuja assinatura mudou marcam áreas sujas; essas áreas são repintadas com recorte (uiClip), redesenhando
 // por cima todas as camadas que as tocam, na ordem — sem piscar a tela toda.
 
+#include "lang_pack.h"
 #include "facepack.h"
+#include "json_cap.h"
 #include "appdata.h"
+#include "face_calendar.h"
 #include "ui_kit.h"
 #include "utf8_pixel.h"
 #include <ArduinoJson.h>
@@ -21,12 +24,13 @@ uint32_t (*uiLiveImageVer)() = nullptr;
 enum : uint8_t { L_RECT, L_CIRCLE, L_LINE, L_TEXT, L_SPRITE, L_MASCOT, L_WEATHER, L_BAR, L_HAND, L_IMAGE, L_ARC, L_TICKS, L_PLANT, L_TYPES };
 enum : uint8_t { F_PIXEL, F_DM, F_GEO, F_DSEG, F_BEBAS, F_OUTFIT, F_RIGHTEOUS, F_FONTS };
 enum : uint8_t { A_LEFT, A_CENTER, A_RIGHT };
-enum : uint8_t { W_ALWAYS, W_DAY, W_NIGHT, W_RAIN, W_DRY, W_WX, W_NOWX, W_GOAL, W_NOGOAL, W_STREAK, W_WHENS };
+enum : uint8_t { W_ALWAYS, W_DAY, W_NIGHT, W_RAIN, W_DRY, W_WX, W_NOWX, W_GOAL, W_NOGOAL, W_STREAK,
+               W_CLEAR, W_CLOUDS, W_FOG, W_SNOW, W_STORM, W_WHENS };  // céu (1.28.0+), pelos códigos do weatherText
 enum : uint8_t { V_SEC, V_MIN, V_HOUR, V_FOCOS, V_HUM, V_VARS };
 static const char TYPES[] PROGMEM = "rect\0circle\0line\0text\0sprite\0mascot\0weather\0bar\0hand\0image\0arc\0ticks\0plant";
 static const char FONTS[] PROGMEM = "pixel\0dm\0geo\0dseg\0bebas\0outfit\0righteous";
 static const char ALIGNS[] PROGMEM = "left\0center\0right";
-static const char WHENS[] PROGMEM = "always\0day\0night\0rain\0dry\0weather\0noweather\0goal\0nogoal\0streak";
+static const char WHENS[] PROGMEM = "always\0day\0night\0rain\0dry\0weather\0noweather\0goal\0nogoal\0streak\0clear\0clouds\0fog\0snow\0storm";
 static const char VARS[] PROGMEM = "sec\0min\0hour\0focos\0hum";
 static const char MOODS[] PROGMEM = "feliz\0dormindo\0focado\0relax\0comemorando\0guarda-chuva\0cachecol\0oculos\0auto";
 // chaves das camadas lidas no formato 2 (filtro da carga, sem "text", "file" e "motion", lidos à parte); fora da função-modelo, senão o PROGMEM não vale
@@ -38,7 +42,7 @@ static const int32_t C_NONE = -1, C_ACCENT = -2;
 // e 6.144 B, e o firmware recusa no formato 1 o que só o 2 tem (a 1.25.0 recusaria o pacote com outra mensagem).
 // Chaves e nomes novos do formato 2 vão para a flash (no ESP8266 o .rodata das strings ocupa RAM); o simulador não tem
 // PROGMEM no ArduinoJson, então lá ficam como texto comum.
-#ifdef ESP8266
+#if defined(ESP8266) || defined(ARDUINO_ARCH_ESP8266)
 #define JK(s) F(s)
 #else
 #define JK(s) s
@@ -73,6 +77,7 @@ static Motion *motPool = nullptr;
 // "value"/"max": "x.campo" em bar e arc (inteiro). Até XREF_MAX referências diferentes por pacote,
 // guardadas num bloco à parte, alocado junto com o pacote (só quando ele usa alguma): 0 B de RAM fixa.
 static const uint8_t XREF_MAX = 12, W_XREF = 16, W_XNOT = 32, V_XREF = 16;  // when: 16-27 sim, 32-43 negado; value/max: 16-27
+static const uint8_t W_MOON = W_XNOT + XREF_MAX;  // when: 44-51, uma condição por fase
 enum XOp : uint8_t { XOP_TRUTHY = 0, XOP_EQ = 1, XOP_GT = 2, XOP_GE = 3, XOP_LT = 4, XOP_LE = 5 };
 struct XRef { char k[APPDATA_NAME + 1]; char v[APPDATA_VALUE + 1]; uint8_t op; int32_t num; };
 static XRef *xref = nullptr;
@@ -404,11 +409,12 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
   uint8_t ns = 0, fmt = 0;
   bool v2 = size > V1_FILE;  // usa algo que só o formato 2 tem (ver MAX_FRAMES); a 1.25.0 recusa arquivo acima de 16 KB
   {
-    JsonDocument doc;
+    JsonCapAlloc jcap(4096);
+    JsonDocument doc(&jcap);
     {
       JsonDocument filter;
-      filter["format"] = true;
-      filter["sprites"]["*"]["fps"] = true;  // só para ter as chaves; os sprites vêm um por vez, abaixo
+      filter[JK("format")] = true;
+      filter[JK("sprites")]["*"][JK("fps")] = true;  // só para ter as chaves; os sprites vêm um por vez, abaixo
       rewind();
       DeserializationError e = deserializeJson(doc, in, DeserializationOption::Filter(filter));
       if (e) {
@@ -416,13 +422,13 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
         return false;
       }
     }
-    int f = doc["format"] | 0;
+    int f = doc[JK("format")] | 0;
     if (f != 1 && f != 2) {
       snprintf_P(err, errLen, PSTR("formato desconhecido (use \"format\": 1 ou 2)"));
       return false;
     }
     fmt = f;
-    for (JsonPairConst kv : doc["sprites"].as<JsonObjectConst>()) {
+    for (JsonPairConst kv : doc[JK("sprites")].as<JsonObjectConst>()) {
       if (ns >= MAX_SPRITES || strlen(kv.key().c_str()) >= sizeof sprName[0]) {
         snprintf_P(err, errLen, PSTR("sprite \"%s\": ate 32x32 e no maximo %d sprites"), kv.key().c_str(), MAX_SPRITES);
         return false;
@@ -433,10 +439,11 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
 
   // sprites, um por vez, compactados (ver sprEncode)
   for (uint8_t si = 0; si < ns; si++) {
-    JsonDocument sd;
+    JsonCapAlloc jcap(32768);
+    JsonDocument sd(&jcap);
     {
       JsonDocument filter;
-      filter["sprites"][sprName[si]] = true;
+      filter[JK("sprites")][sprName[si]] = true;
       rewind();
       DeserializationError e = deserializeJson(sd, in, DeserializationOption::Filter(filter));
       if (e) {
@@ -445,11 +452,11 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
         return false;
       }
     }
-    JsonObjectConst sp = sd["sprites"][sprName[si]];
-    JsonObjectConst palObj = sp["pal"];
-    JsonArrayConst fr = sp["frames"], px0 = fr.isNull() ? sp["px"] : fr[0];
+    JsonObjectConst sp = sd[JK("sprites")][sprName[si]];
+    JsonObjectConst palObj = sp[JK("pal")];
+    JsonArrayConst fr = sp[JK("frames")], px0 = fr.isNull() ? sp[JK("px")] : fr[0];
     size_t w0 = px0.size() ? strlen(px0[0] | "") : 0, h0 = px0.size(), nf0 = fr.isNull() ? 1 : fr.size();
-    int fps = sp["fps"] | 4;
+    int fps = sp[JK("fps")] | 4;
     if (!w0 || w0 > 32 || h0 > 32) {
       facePackUnload();
       snprintf_P(err, errLen, PSTR("sprite \"%s\": ate 32x32 e no maximo %d sprites"), sprName[si], MAX_SPRITES);
@@ -490,7 +497,7 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
       colors[n++] = col < 0 ? 0 : col;
     }
     // alocação exata, já compactada (a árvore da passada das camadas, mais adiante, aproveita o resto)
-    JsonArrayConst px1 = sp["px"];
+    JsonArrayConst px1 = sp[JK("px")];
     size_t sz = sprEncode(fr, px1, w, h, nf, fps, keys, colors, n, nullptr);
     uint8_t *ns_ = sprUsed + sz <= 0xFFFF ? (uint8_t *)realloc(spr, sprUsed + sz) : nullptr;
     if (!ns_) {
@@ -583,12 +590,10 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
       const Layer &L = lay[i++];
       if (L.type == L_TEXT && l[JK("text")].is<JsonObjectConst>()) {
         JsonObjectConst tx = l[JK("text")];
-        const char *pt = tx["pt"] | "";
-        for (const char *k : {"pt", "en", "es"}) {
-          size_t n = strlen(tx[k] | pt);
-          if (n >= MAX_TEXT) { pcap = MAX_POOL + 1; break; }
-          pcap += n + 1;
-        }
+        const char *pt = tx[JK("pt")] | "";
+        size_t npt = strlen(pt), nen = strlen(tx[JK("en")] | pt), nes = strlen(tx[JK("es")] | pt);
+        if (npt >= MAX_TEXT || nen >= MAX_TEXT || nes >= MAX_TEXT) pcap = MAX_POOL + 1;
+        else pcap += npt + nen + nes + 3;
       } else if (L.type == L_TEXT || L.type == L_IMAGE) {
         const char *s = (L.type == L_TEXT ? l[JK("text")] : l[JK("file")]) | "";
         size_t n = strlen(s);
@@ -616,10 +621,10 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
       Layer &L = lay[i++];
       if (L.type == L_TEXT && l[JK("text")].is<JsonObjectConst>()) {  // um texto por idioma, em sequência no pool
         JsonObjectConst tx = l[JK("text")];
-        const char *pt = tx["pt"] | "";
+        const char *pt = tx[JK("pt")] | "";
         L.str = addStr(pt);
-        addStr(tx["en"] | pt);
-        addStr(tx["es"] | pt);
+        addStr(tx[JK("en")] | pt);
+        addStr(tx[JK("es")] | pt);
         L.tr = 1;
       } else if (L.type == L_TEXT) L.str = addStr(l[JK("text")] | "");
       else if (L.type == L_IMAGE) L.str = addStr(l[JK("file")] | "");
@@ -629,19 +634,24 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
   // camadas e metadados (no formato 2, sem "text", "file" e "motion", lidos depois em passadas próprias: somar
   // 48 textos ou 12 caminhos de movimento à árvore das 48 camadas passaria de 15 KB)
   {
-  JsonDocument doc;
+  JsonCapAlloc jcap(15360);
+  JsonDocument doc(&jcap);
   {
     JsonDocument filter;
-    for (const char *k : {"bg", "name", "desc", "author", "id"}) filter[k] = true;
+    filter[JK("bg")] = true;
+    filter[JK("name")] = true;
+    filter[JK("desc")] = true;
+    filter[JK("author")] = true;
+    filter[JK("id")] = true;
     if (fmt == 2) {
       // todas as chaves que as camadas usam, menos "text", "file" e "motion".
       // O filtro maior custa ~1 KB a mais durante a leitura; o formato 1 continua com o filtro de antes (mesmo pico)
       char k[12];
       for (PGM_P p = LAYER_KEYS; pgm_read_byte(p); p += strlen_P(p) + 1) {
         strcpy_P(k, p);
-        filter["layers"][0][k] = true;
+        filter[JK("layers")][0][k] = true;
       }
-    } else filter["layers"] = true;  // no formato 1 o "motion" não vale; se aparecer, a passada do movimento recusa
+    } else filter[JK("layers")] = true;  // no formato 1 o "motion" não vale; se aparecer, a passada do movimento recusa
     rewind();
     CapIn cap = {in};
     DeserializationError e = deserializeJson(doc, cap, DeserializationOption::Filter(filter));
@@ -651,7 +661,7 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
       return false;
     }
   }
-  JsonArrayConst layers = doc["layers"];
+  JsonArrayConst layers = doc[JK("layers")];
   if (layers.isNull() || layers.size() == 0 || layers.size() > MAX_LAYERS) {
     facePackUnload();
     snprintf_P(err, errLen, PSTR("\"layers\" precisa ter de 1 a %d camadas"), MAX_LAYERS);
@@ -667,31 +677,31 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
   // camadas
   for (JsonObjectConst l : layers) {
     Layer &L = lay[nLay];
-    L.type = pick(l["type"] | (const char *)nullptr, TYPES, L_TYPES, 255);
+    L.type = pick(l[JK("type")] | (const char *)nullptr, TYPES, L_TYPES, 255);
     if (L.type == 255) {
       snprintf_P(err, errLen, PSTR("camada %d: tipo desconhecido"), nLay + 1);
       facePackUnload();
       return false;
     }
     L.mot = 0xFF;
-    L.x = l["x"] | 0;
-    L.y = l["y"] | 0;
-    L.w = l["w"] | 0;
-    L.h = l["h"] | 0;
-    L.r = l["r"] | 0;
-    L.mx = l["max"] | 0;
+    L.x = l[JK("x")] | 0;
+    L.y = l[JK("y")] | 0;
+    L.w = l[JK("w")] | 0;
+    L.h = l[JK("h")] | 0;
+    L.r = l[JK("r")] | 0;
+    L.mx = l[JK("max")] | 0;
     if (L.type == L_LINE) {
-      L.w = l["x2"] | 0;
-      L.h = l["y2"] | 0;
+      L.w = l[JK("x2")] | 0;
+      L.h = l[JK("y2")] | 0;
     } else if (L.type == L_HAND) {
-      L.w = l["len"] | 60;
-      L.h = l["tail"] | 0;
+      L.w = l[JK("len")] | 60;
+      L.h = l[JK("tail")] | 0;
     } else if (L.type == L_TICKS) {
-      L.w = l["len"] | 8;
-      L.mx = l["count"] | 12;
+      L.w = l[JK("len")] | 8;
+      L.mx = l[JK("count")] | 12;
     }
     uint8_t defSize = L.type == L_TEXT ? 2 : L.type == L_WEATHER ? 10 : L.type == L_ARC ? 10 : L.type == L_LINE || L.type == L_HAND || L.type == L_TICKS ? 3 : 1;
-    L.size = l["size"] | defSize;
+    L.size = l[JK("size")] | defSize;
     // Limites de desenho: um raio de 30000 ou 30000 marcas prenderia o relógio num quadro só (watchdog) e
     // ele cairia na recuperação. Os mostradores da galeria usam no máximo ~480 de coordenada, raio 170,
     // 60 marcas e traço 26.
@@ -702,16 +712,20 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
       facePackUnload();
       return false;
     }
-    L.font = pick(l["font"] | (const char *)nullptr, FONTS, F_FONTS, F_PIXEL);
-    L.align = pick(l["align"] | (const char *)nullptr, ALIGNS, 3, A_LEFT);
-    const char *ws = l["when"] | (const char *)nullptr;
+    L.font = pick(l[JK("font")] | (const char *)nullptr, FONTS, F_FONTS, F_PIXEL);
+    L.align = pick(l[JK("align")] | (const char *)nullptr, ALIGNS, 3, A_LEFT);
+    const char *ws = l[JK("when")] | (const char *)nullptr;
     bool wnot = ws && ws[0] == '!';
     int xw = xrefAdd(wnot ? ws + 1 : ws);
-    L.when = xw >= 0 ? (wnot ? W_XNOT : W_XREF) + xw : xw == -2 || wnot ? 255 : pick(ws, WHENS, W_WHENS, W_ALWAYS);
-    int xv = L.type == L_BAR || L.type == L_ARC ? xrefAdd(l["value"] | (const char *)nullptr, false) : -1;
+    if (ws && !strncmp_P(ws, PSTR("time.moon="), 10)) {
+      L.when = ws[10] >= '0' && ws[10] <= '7' && !ws[11] ? W_MOON + ws[10] - '0' : 255;
+    } else {
+      L.when = xw >= 0 ? (wnot ? W_XNOT : W_XREF) + xw : xw == -2 || wnot ? 255 : pick(ws, WHENS, W_WHENS, W_ALWAYS);
+    }
+    int xv = L.type == L_BAR || L.type == L_ARC ? xrefAdd(l[JK("value")] | (const char *)nullptr, false) : -1;
     if (L.type == L_BAR || L.type == L_ARC) {
-      if (l["max"].is<const char *>()) {
-        int xm = xrefAdd(l["max"].as<const char *>(), false);
+      if (l[JK("max")].is<const char *>()) {
+        int xm = xrefAdd(l[JK("max")].as<const char *>(), false);
         if (xm < 0) {
           snprintf_P(err, errLen, PSTR("camada %d: max invalido"), nLay + 1);
           facePackUnload();
@@ -720,13 +734,13 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
         L.mx = (int16_t)-(xm + 1);
         v2 = true;
       } else {
-        int m = l["max"] | 0;
+        int m = l[JK("max")] | 0;
         L.mx = m > 0 ? (int16_t)(m > 32767 ? 32767 : m) : 0;
       }
     }
     if (xw >= 0 || xv >= 0) v2 = true;  // dados de fora: só no formato 2 (o formato 1 recusa, mais abaixo)
-    L.var = L.type == L_MASCOT ? pick(l["mood"] | (const char *)nullptr, MOODS, 9, 8)
-                     : xv >= 0 ? V_XREF + xv : xv == -2 ? 255 : pick(l["value"] | (const char *)nullptr, VARS, V_VARS, V_SEC);
+    L.var = L.type == L_MASCOT ? pick(l[JK("mood")] | (const char *)nullptr, MOODS, 9, 8)
+                     : xv >= 0 ? V_XREF + xv : xv == -2 ? 255 : pick(l[JK("value")] | (const char *)nullptr, VARS, V_VARS, V_SEC);
     if (L.font == 255 || L.align == 255 || L.when == 255 || L.var == 255) {
       snprintf_P(err, errLen, PSTR("camada %d: font/align/when/value/mood invalido"), nLay + 1);
       facePackUnload();
@@ -742,24 +756,24 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
       v2 = true;
     }
     int32_t defC1 = L.type == L_RECT || L.type == L_CIRCLE ? CARD : L.type == L_BAR || L.type == L_ARC ? WORK : TEXT;
-    L.c1 = parseColor(l["color"] | (const char *)nullptr, defC1);
-    const char *c2 = l["color2"] | (const char *)nullptr;  // aceita também os apelidos abaixo
-    if (!c2) c2 = l["track"] | (const char *)nullptr;
-    if (!c2) c2 = l["off"] | (const char *)nullptr;
-    if (!c2) c2 = l["stroke"] | (const char *)nullptr;
-    if (!c2) c2 = l["bg"] | (const char *)nullptr;
+    L.c1 = parseColor(l[JK("color")] | (const char *)nullptr, defC1);
+    const char *c2 = l[JK("color2")] | (const char *)nullptr;  // aceita também os apelidos abaixo
+    if (!c2) c2 = l[JK("track")] | (const char *)nullptr;
+    if (!c2) c2 = l[JK("off")] | (const char *)nullptr;
+    if (!c2) c2 = l[JK("stroke")] | (const char *)nullptr;
+    if (!c2) c2 = l[JK("bg")] | (const char *)nullptr;
     L.c2 = parseColor(c2, C_NONE);
-    if (L.type == L_TEXT && l["glow"].is<const char *>()) {  // halo que pulsa atrás do texto
-      int gs = l["spread"] | 2, gp = l["pulse"] | 0;
+    if (L.type == L_TEXT && l[JK("glow")].is<const char *>()) {  // halo que pulsa atrás do texto
+      int gs = l[JK("spread")] | 2, gp = l[JK("pulse")] | 0;
       L.gl = 1;
       L.gs = gs < 1 ? 1 : gs > 3 ? 3 : gs;
-      L.gc = parseColor(l["glow"], 0);
-      L.gb = l["base"].is<const char *>() ? parseColor(l["base"], 0) : 0xFFFF;
+      L.gc = parseColor(l[JK("glow")], 0);
+      L.gb = l[JK("base")].is<const char *>() ? parseColor(l[JK("base")], 0) : 0xFFFF;
       L.gp = gp <= 0 ? 0 : gp < 400 ? 400 : gp > 10000 ? 10000 : gp;
     }
     if (L.type == L_TEXT || L.type == L_IMAGE) hasTxt = true;
     else if (L.type == L_SPRITE) {
-      const char *sn = l["sprite"] | "";
+      const char *sn = l[JK("sprite")] | "";
       L.str = 0xFFFF;
       for (uint8_t i = 0; i < ns; i++)
         if (!strcmp(sprName[i], sn)) L.str = sprOff[i];
@@ -773,23 +787,26 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
     nLay++;
   }
   if (fmt == 1 && !loadTexts(layers)) return false;
-  bgColor = (uint16_t)parseColor(doc["bg"] | (const char *)nullptr, BG);
-  snprintf(pkName, sizeof pkName, "%s", doc["name"] | "Sem nome");
-  snprintf(pkDesc, sizeof pkDesc, "%s", doc["desc"] | "");
-  snprintf(pkAuthor, sizeof pkAuthor, "%s", doc["author"] | "");
+  bgColor = (uint16_t)parseColor(doc[JK("bg")] | (const char *)nullptr, BG);
+  const char *pnm = doc[JK("name")] | (const char *)nullptr;
+  if (pnm) snprintf_P(pkName, sizeof pkName, PSTR("%s"), pnm);
+  else strcpy_P(pkName, PSTR("Sem nome"));
+  snprintf_P(pkDesc, sizeof pkDesc, PSTR("%s"), doc[JK("desc")] | "");
+  snprintf_P(pkAuthor, sizeof pkAuthor, PSTR("%s"), doc[JK("author")] | "");
   for (char *t : {pkName, pkDesc, pkAuthor})  // uma linha só (vão para o .txt de metadados)
     for (; *t; t++)
       if (*t == '\n' || *t == '\r') *t = ' ';
-  safeId(doc["id"] | pkName, pkId, sizeof pkId);
-  if (!pkId[0]) strcpy(pkId, "pacote");
+  safeId(doc[JK("id")] | pkName, pkId, sizeof pkId);
+  if (!pkId[0]) strcpy_P(pkId, PSTR("pacote"));
   }  // a árvore das camadas sai da memória aqui
 
   if (fmt == 2 && hasTxt) {
-    JsonDocument td;
+    JsonCapAlloc jcap(8192);
+    JsonDocument td(&jcap);
     {
       JsonDocument filter;
-      filter["layers"][0][JK("text")] = true;
-      filter["layers"][0][JK("file")] = true;
+      filter[JK("layers")][0][JK("text")] = true;
+      filter[JK("layers")][0][JK("file")] = true;
       rewind();
       CapIn cap = {in};
       DeserializationError e = deserializeJson(td, cap, DeserializationOption::Filter(filter));
@@ -799,16 +816,17 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
         return false;
       }
     }
-    if (!loadTexts(td["layers"])) return false;
+    if (!loadTexts(td[JK("layers")])) return false;
   }
 
   // movimento: uma passada só com o "motion" de cada camada, depois de lay/pool alocados e da árvore das camadas solta
   // (só no formato 2 ou se apareceu "motion": os pacotes do formato 1 não pagam a passada a mais)
   if (fmt == 2 || hasMot) {
-    JsonDocument md;
+    JsonCapAlloc jcap(8192);
+    JsonDocument md(&jcap);
     {
       JsonDocument filter;
-      filter["layers"][0][JK("motion")] = true;
+      filter[JK("layers")][0][JK("motion")] = true;
       rewind();
       DeserializationError e = deserializeJson(md, in, DeserializationOption::Filter(filter));
       if (e) {
@@ -817,7 +835,7 @@ static bool loadFrom(In &in, Rew rewind, size_t size, char *err, size_t errLen) 
         return false;
       }
     }
-    JsonArrayConst ml = md["layers"];
+    JsonArrayConst ml = md[JK("layers")];
     uint8_t nMot = 0;
     for (JsonObjectConst l : ml)
       if (!l[JK("motion")].isNull()) nMot++;
@@ -879,10 +897,43 @@ static const char *layerText(const Layer &L) {
 }
 
 // ---------- variáveis e condições ----------
+static bool varLatin = false;  // camada em fonte só ASCII: com o pacote de idioma, dia e mês em inglês
+static MoonPhase cachedMoon(const tm &date) {
+  static int dayKey = -1;
+  static MoonPhase moon;
+  const int key = date.tm_year * 512 + date.tm_yday;
+  if (key != dayKey) {
+    moon = moonForDate(date);
+    dayKey = key;
+  }
+  return moon;
+}
+
+// {F1_WD}, {F1_TMAX}, {F1_TMIN} e {F1_RAIN}: previsão de amanhã (F1) até daqui a 4 dias (F4). "--" sem dado.
+static bool forecastVariable(const char *k, const UiState &s, char *v, size_t n) {
+  if (k[0] != 'F' || k[1] < '1' || k[1] >= '0' + UI_DAYS || k[2] != '_') return false;
+  const uint8_t i = k[1] - '0';
+  const UiDay &d = s.wx.d[i];
+  const bool ok = s.weatherOn && s.wx.ok && i < s.wx.nd;
+  int x;
+  k += 3;
+  if (!strcmp_P(k, PSTR("WD"))) {
+    snprintf_P(v, n, PSTR("%s"), s.timeOk ? WD[(s.now.tm_wday + i) % 7] : "--");
+    return true;
+  }
+  if (!strcmp_P(k, PSTR("TMAX"))) x = d.tmax;
+  else if (!strcmp_P(k, PSTR("TMIN"))) x = d.tmin;
+  else if (!strcmp_P(k, PSTR("RAIN"))) x = d.rain == 255 ? INT16_MIN : d.rain;
+  else return false;
+  ok && x != INT16_MIN ? snprintf_P(v, n, PSTR("%d"), x) : snprintf_P(v, n, PSTR("--"));
+  return true;
+}
+
 static void variable(const char *k, const UiState &s, char *v, size_t n) {
   v[0] = 0;
   bool t = s.timeOk, wx = s.weatherOn && s.wx.ok;
   const struct tm &m = s.now;
+  if (forecastVariable(k, s, v, n)) return;
   if (k[0] == 'x' && k[1] == '.') {  // dado empurrado de fora (POST /api/apps/data); "--" se ausente ou vencido
     const char *x = appDataGet(k + 2, s.ms);
     snprintf_P(v, n, PSTR("%s"), x ? x : "--");
@@ -900,16 +951,26 @@ static void variable(const char *k, const UiState &s, char *v, size_t n) {
   else if (!strcmp_P(k, PSTR("H"))) t ? snprintf_P(v, n, PSTR("%d"), displayHour(s)) : snprintf_P(v, n, PSTR("-"));
   else if (!strcmp_P(k, PSTR("MM"))) t ? snprintf_P(v, n, PSTR("%02d"), m.tm_min) : snprintf_P(v, n, PSTR("--"));
   else if (!strcmp_P(k, PSTR("SS"))) t ? snprintf_P(v, n, PSTR("%02d"), m.tm_sec) : snprintf_P(v, n, PSTR("--"));
-  else if (!strcmp_P(k, PSTR("WD"))) snprintf_P(v, n, PSTR("%s"), t ? WD[m.tm_wday] : "");
+  else if (!strcmp_P(k, PSTR("WD"))) {
+    if (t && varLatin && uiLang == LANG_PACK) uiWdLatin(m.tm_wday, v, n);
+    else snprintf_P(v, n, PSTR("%s"), t ? WD[m.tm_wday] : "");
+  }
   else if (!strcmp_P(k, PSTR("DD"))) t ? snprintf_P(v, n, PSTR("%02d"), m.tm_mday) : snprintf_P(v, n, PSTR("--"));
-  else if (!strcmp_P(k, PSTR("MON"))) snprintf_P(v, n, PSTR("%s"), t ? MO[m.tm_mon] : "");
+  else if (!strcmp_P(k, PSTR("MON"))) {
+    if (t && varLatin && uiLang == LANG_PACK) uiMoLatin(m.tm_mon, v, n);
+    else snprintf_P(v, n, PSTR("%s"), t ? MO[m.tm_mon] : "");
+  }
   else if (!strcmp_P(k, PSTR("MO"))) t ? snprintf_P(v, n, PSTR("%02d"), m.tm_mon + 1) : snprintf_P(v, n, PSTR("--"));
   else if (!strcmp_P(k, PSTR("YYYY"))) t ? snprintf_P(v, n, PSTR("%d"), m.tm_year + 1900) : snprintf_P(v, n, PSTR("----"));
+  else if (!strcmp_P(k, PSTR("WK"))) t ? snprintf_P(v, n, PSTR("%d"), isoWeek(m)) : snprintf_P(v, n, PSTR("--"));
+  else if (!strcmp_P(k, PSTR("time.moon"))) t ? snprintf_P(v, n, PSTR("%d"), cachedMoon(m).phase) : snprintf_P(v, n, PSTR("--"));
+  else if (!strcmp_P(k, PSTR("time.illum"))) t ? snprintf_P(v, n, PSTR("%d"), cachedMoon(m).percent) : snprintf_P(v, n, PSTR("--"));
   else if (!strcmp_P(k, PSTR("AMPM"))) snprintf_P(v, n, PSTR("%s"), t && m.tm_hour >= 12 ? "PM" : "AM");
   else if (!strcmp_P(k, PSTR("TEMP"))) wx ? snprintf_P(v, n, PSTR("%d"), (int)lroundf(s.wx.t)) : snprintf_P(v, n, PSTR("--"));
   else if (!strcmp_P(k, PSTR("TMIN"))) wx ? snprintf_P(v, n, PSTR("%d"), (int)lroundf(s.wx.tmin)) : snprintf_P(v, n, PSTR("--"));
   else if (!strcmp_P(k, PSTR("TMAX"))) wx ? snprintf_P(v, n, PSTR("%d"), (int)lroundf(s.wx.tmax)) : snprintf_P(v, n, PSTR("--"));
   else if (!strcmp_P(k, PSTR("HUM"))) wx ? snprintf_P(v, n, PSTR("%d"), s.wx.hum) : snprintf_P(v, n, PSTR("--"));
+  else if (!strcmp_P(k, PSTR("PRESS"))) wx && s.wx.press ? snprintf_P(v, n, PSTR("%d"), s.wx.press) : snprintf_P(v, n, PSTR("--"));
   else if (!strcmp_P(k, PSTR("UNIT"))) snprintf_P(v, n, PSTR("%s"), s.fahr ? "F" : "C");
   else if (!strcmp_P(k, PSTR("RAIN"))) snprintf_P(v, n, PSTR("%s"), wx ? rainSoonText(s.wx.rainIn) : "");
   else if (!strcmp_P(k, PSTR("WX"))) snprintf_P(v, n, PSTR("%s"), wx ? weatherText(s.wx.code) : "");
@@ -921,7 +982,9 @@ static void variable(const char *k, const UiState &s, char *v, size_t n) {
   else if (!strcmp_P(k, PSTR("IP"))) snprintf_P(v, n, PSTR("%s"), s.ip ? s.ip : "");
 }
 
-static void resolve(const char *tpl, const UiState &s, char *out, size_t n) {
+static void resolve(const Layer &L, const UiState &s, char *out, size_t n) {
+  const char *tpl = layerText(L);
+  varLatin = L.font != F_PIXEL;
   size_t o = 0;
   for (const char *p = tpl; *p && o + 1 < n;) {
     const char *e = *p == '{' ? strchr(p, '}') : nullptr;
@@ -947,7 +1010,14 @@ static bool isDay(const UiState &s) {
   return !s.timeOk || (s.now.tm_hour >= 6 && s.now.tm_hour < 18);
 }
 
-static bool cond(uint8_t w, const UiState &s) {
+// No hemisfério sul a Lua aparece espelhada: o desenho (sprite) da fase N é o da fase 8 - N. Textos usam a fase real.
+static bool cond(uint8_t w, const UiState &s, bool sprite = false) {
+  if (w >= W_MOON) {
+    if (!s.timeOk) return false;
+    uint8_t p = cachedMoon(s.now).phase;
+    if (sprite && s.lat10 < 0) p = (8 - p) % 8;
+    return p == w - W_MOON;
+  }
   if (w >= W_XREF) {
     bool no = w >= W_XNOT;
     const XRef &r = xref[w - (no ? W_XNOT : W_XREF)];
@@ -968,7 +1038,8 @@ static bool cond(uint8_t w, const UiState &s) {
     }
     return no ? !yes : yes;
   }
-  bool wx = s.weatherOn && s.wx.ok;
+  const bool wx = s.weatherOn && s.wx.ok;
+  const int c = s.wx.code;
   switch (w) {
     case W_DAY: return isDay(s);
     case W_NIGHT: return !isDay(s);
@@ -979,6 +1050,11 @@ static bool cond(uint8_t w, const UiState &s) {
     case W_GOAL: return s.today >= s.dailyGoal;
     case W_NOGOAL: return s.today < s.dailyGoal;
     case W_STREAK: return s.streak > 0;
+    case W_CLEAR: return wx && c >= 0 && c <= 1;
+    case W_CLOUDS: return wx && (c == 2 || c == 3);
+    case W_FOG: return wx && (c == 45 || c == 48);
+    case W_SNOW: return wx && ((c >= 71 && c <= 77) || c == 85 || c == 86);
+    case W_STORM: return wx && c >= 95;
   }
   return true;
 }
@@ -1034,16 +1110,24 @@ static uint16_t col(int32_t c, const UiState &s) { return c == C_ACCENT ? s.acce
 // Percorre o texto; desenha se draw = true. Devolve a largura.
 static int runText(const Layer &L, const char *str, int x, int y, bool draw, uint16_t fg, int32_t c2, int grow = 0) {
   const int sz = L.size, x0 = x;
+  // pacote de idioma: a linha tem a altura do ideograma (fontHeight); o latim de 8*sz fica no meio dela
+  const int packH = uiLang == LANG_PACK ? 12 * uiPackScale(sz) : 0, packDy = packH > 8 * sz ? (packH - 8 * sz) / 2 : 0;
   if (draw && L.font == F_PIXEL) G->cp437(true);  // o glifo 0xE1 do ß só é correto no modo CP437 real
   for (const unsigned char *p = (const unsigned char *)str; *p;) {
     uint16_t ch = *p;
     if (ch == 0xC2 && p[1] == 0xB0) {  // "°"
       p += 2;
-      if (draw) degree(x, y, L.font == F_PIXEL ? sz : (sz > 20 ? sz / 10 : 1), fg);
+      if (draw) degree(x, y + (L.font == F_PIXEL ? packDy : 0), L.font == F_PIXEL ? sz : (sz > 20 ? sz / 10 : 1), fg);
       x += L.font == F_PIXEL ? 4 * sz : sz / 3 + 4;
       continue;
     }
     if (L.font == F_PIXEL) {
+      if (const uint16_t cp = uiPackNext(p)) {  // ideograma do pacote de idioma: na faixa de fontHeight
+        const uint8_t k = uiPackScale(sz);
+        const int y0 = y + (8 * sz > 12 * k ? (8 * sz - 12 * k) / 2 : 0);
+        x += draw ? uiPackGlyph(x, y0, k, fg, cp) : 12 * k;
+        continue;
+      }
       ch = utf8ToCp437(p);
       if (!ch) continue;
     } else if (ch == 0xC3 && p[1]) {  // nas outras fontes, acentos continuam como a letra base
@@ -1055,10 +1139,7 @@ static int runText(const Layer &L, const char *str, int x, int y, bool draw, uin
     }
     switch (L.font) {
       case F_PIXEL:
-        if (draw) {
-          if (ch >= 0x100) uiDrawCyr(x, y, ch - 0x100, fg, sz);
-          else G->drawChar(x, y, ch, fg, fg, sz);
-        }
+        if (draw) uiDrawPixelGlyph(G, x, y + packDy, ch, fg, sz);
         x += 6 * sz;
         break;
       case F_DM: {
@@ -1131,7 +1212,10 @@ static int runText(const Layer &L, const char *str, int x, int y, bool draw, uin
 
 static int fontHeight(const Layer &L) {
   switch (L.font) {
-    case F_PIXEL: return 8 * L.size;
+    case F_PIXEL: {  // com o pacote de idioma, a linha cabe o ideograma de 12 px (24 px a partir do tamanho 3)
+      const int h = 8 * L.size, k = uiLang == LANG_PACK ? 12 * uiPackScale(L.size) : 0;
+      return h > k ? h : k;
+    }
     case F_DM: return 7 * L.size;
     default: return L.size;
   }
@@ -1164,7 +1248,9 @@ static Box measure(const Layer &L, const UiState &s, const char *txt) {
       int w = runText(L, txt, 0, 0, false, 0, C_NONE), h = fontHeight(L);
       int x = L.align == A_CENTER ? L.x - w / 2 : L.align == A_RIGHT ? L.x - w : L.x;
       int pad = (L.font == F_GEO ? (L.w > 0 ? L.w : L.size / 10 + 2) : 2) + (L.gl ? L.gs : 0);
-      return {(int16_t)(x - pad), (int16_t)(L.y - pad), (int16_t)(w + 2 * pad), (int16_t)(h + 2 * pad)};
+      // maiúscula com sinal na fonte pixel: o sinal fica acima da célula e a caixa sobe junto (redesenho sem resto)
+      const int acima = L.font == F_PIXEL && textSinalAcima(txt) ? UTF8_SINAL_ACIMA * L.size : 0;
+      return {(int16_t)(x - pad), (int16_t)(L.y - pad - acima), (int16_t)(w + 2 * pad), (int16_t)(h + 2 * pad + acima)};
     }
     case L_SPRITE: return {L.x, L.y, (int16_t)(spr[L.str] * L.size), (int16_t)(spr[L.str + 1] * L.size)};
     case L_MASCOT:
@@ -1231,7 +1317,7 @@ static uint32_t signature(const Layer &L, const UiState &s, char *txt, size_t n)
   txt[0] = 0;
   switch (L.type) {
     case L_TEXT: {
-      resolve(layerText(L), s, txt, n);
+      resolve(L, s, txt, n);
       h = fnv(h, txt, strlen(txt));
       if (L.gl) { uint8_t g = glowLevel(L, s); h = fnv(h, &g, 1); }  // o pulso redesenha só a área do texto
       break;
@@ -1321,14 +1407,15 @@ static void drawLayer(const Layer &L, const UiState &s, const char *txt) {
       int w = runText(L, txt, 0, 0, false, 0, C_NONE);
       int x = L.align == A_CENTER ? L.x - w / 2 : L.align == A_RIGHT ? L.x - w : L.x;
       if (L.gl) {  // anéis de fora para dentro, cada um mais forte que o anterior
-        static const int8_t D[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
+        static const int8_t D[8][2] PROGMEM = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
         int a = 96 + glowLevel(L, s) * 20;
         uint16_t gb = L.gb == 0xFFFF ? bgColor : L.gb;
         for (int r = L.gs; r >= 1; r--) {
           uint16_t gc = mix565(gb, L.gc, a * (L.gs - r + 1) / (L.gs + 1) / 2);
           if (L.font == F_GEO) runText(L, txt, x, L.y, true, gc, C_NONE, 2 * r);  // traço mais grosso: uma passada por anel
           else
-            for (int k = 0; k < 8; k++) runText(L, txt, x + D[k][0] * r, L.y + D[k][1] * r, true, gc, C_NONE);
+            for (int k = 0; k < 8; k++)
+              runText(L, txt, x + (int8_t)pgm_read_byte(&D[k][0]) * r, L.y + (int8_t)pgm_read_byte(&D[k][1]) * r, true, gc, C_NONE);
         }
       }
       runText(L, txt, x, L.y, true, c1, L.c2 == C_ACCENT ? s.accent : L.c2);
@@ -1434,7 +1521,7 @@ void facePackRender(const UiState &s, bool full) {
   for (int i = 0; i < nLay; i++) {
     Layer &L = lay[i];
     if (L.mot != 0xFF) moveLayer(L, s);  // posição do instante, usada abaixo e no desenho das faixas
-    bool vis = cond(L.when, s);
+    bool vis = cond(L.when, s, L.type == L_SPRITE);
     uint32_t sig = vis ? signature(L, s, txt, sizeof txt) : 0;
     if (!full && sig == L.sig) continue;
     Box nb = vis ? measure(L, s, txt) : Box{0, 0, 0, 0};
@@ -1457,7 +1544,7 @@ void facePackRender(const UiState &s, bool full) {
     G->fillScreen(bgColor);
     for (int i = 0; i < nLay; i++)
       if (lay[i].sig) {
-        if (lay[i].type == L_TEXT) resolve(layerText(lay[i]), s, txt, sizeof txt);
+        if (lay[i].type == L_TEXT) resolve(lay[i], s, txt, sizeof txt);
         drawLayer(lay[i], s, txt);
       }
     return;
@@ -1490,7 +1577,7 @@ void facePackRender(const UiState &s, bool full) {
       // a camada precisa tocar a área (que acabou de ser limpa) e a faixa que está sendo desenhada (uiClip): uma camada
       // fora da faixa não pinta nada nela e só gastava CPU
       if (!L.sig || !overlap(lb, a.d) || !overlap(lb, cb)) continue;
-      if (L.type == L_TEXT) resolve(layerText(L), *a.s, a.txt, 48);
+      if (L.type == L_TEXT) resolve(L, *a.s, a.txt, 48);
       drawLayer(L, *a.s, a.txt);
     }
   };

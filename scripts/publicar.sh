@@ -248,9 +248,9 @@ else  # Windows: gera os .cpp com o node daqui e roda no WSL
   rm -f build/testes/*.cpp
   # a lista sai do sim/testes.sh, para um teste novo não ficar de fora aqui
   while read -r js cpp; do node "sim/$js" "build/testes/$cpp.cpp"; done < <(sed -nE 's/^ *node ([a-z_]+\.cjs) "\$G\/([a-z_]+)\.cpp".*/\1 \2/p' sim/testes.sh)
-  # com GEN, o testes.sh não tem node e pula estas três
+  # com GEN, o testes.sh não tem node e pula estas: a lista também sai de lá
   node scripts/idiomas-gerar.cjs --check
-  (cd sim && node wifi_conexao_fonte_test.cjs && node idiomas_gerar_test.cjs)
+  for js in $(sed -nE 's/^\[ -n "\$\{GEN:-\}" \] \|\| node ([a-z_]+\.cjs).*/\1/p' sim/testes.sh); do (cd sim && node "$js"); done
   L="/mnt/$(pwd -W | cut -c1 | tr 'A-Z' 'a-z')$(pwd -W | cut -c3-)"
   MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -- bash -c "GEN=$L/build/testes bash $L/sim/testes.sh 2000"
 fi

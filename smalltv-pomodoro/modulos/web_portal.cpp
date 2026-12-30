@@ -7,11 +7,14 @@
 ESP8266WebServer server(80);
 
 #ifdef ESP8266
-// TCP_NODELAY + timeout curto de envio (1,5 s): roda dentro do handler, após o core ajustar HTTP_MAX_SEND_WAIT.
+// TCP_NODELAY + prazo curto de envio: roda dentro do handler, após o core ajustar HTTP_MAX_SEND_WAIT (5 s). O prazo é de
+// cada objeto WiFiClient, não da conexão: tem que ser no do servidor (referência), que é quem escreve; numa cópia não vale.
+// 2 s: cabe uma retransmissão do TCP (1 a 1,5 s) numa rede fraca.
+#define WEB_SEND_MS 2000
 static void webFastClient() {
-  WiFiClient cli = server.client();
+  WiFiClient &cli = server.client();
   cli.setNoDelay(true);
-  cli.setTimeout(1500);
+  cli.setTimeout(WEB_SEND_MS);
 }
 
 // Envia arquivo do LittleFS aos poucos: o handler manda só o cabeçalho e o laço principal empurra o corpo (webLoop), sem
@@ -66,8 +69,10 @@ static void webSendPump() {
 }
 
 void webLoop() {
-  if (sendRem) webSendPump();
-  else server.handleClient();
+  if (sendRem) return webSendPump();
+  uint32_t t0 = millis();
+  server.handleClient();
+  if (!diagWhere && millis() - t0 >= 500) diagWhere = 4;  // pedido demorado: chegando aos pedaços ou o próprio handler
 }
 #else
 static void webStreamFile(File &f, const char *ct, bool = false) { server.streamFile(f, ct); }
@@ -84,20 +89,22 @@ void jsonBegin() {
   server.send(200, PSTR("application/json"), "");
 }
 
+// Quem para de receber no meio (aba suspensa, Wi-Fi ruim) perde a conexão depois de um prazo só: sem isso cada pedaço
+// esperava de novo, com a tela parada (7,9 s medidos), e o JSON ainda saía furado.
 void jsonFlush(String &chunk) {
   if (!chunk.length()) return;
 #ifdef ESP8266
   WiFiClient cli = server.client();
-  if (!cli.connected()) {
-    chunk = "";
-    return;
-  }
-#endif
+  uint32_t t0 = millis();
+  while (cli.connected() && !cli.availableForWrite() && millis() - t0 < WEB_SEND_MS) delay(1);
+  if (cli.connected() && cli.availableForWrite()) server.sendContent(chunk);
+  uint32_t dt = millis() - t0;
+  if (dt >= 500) diagWhere = 3;
+  if (!cli.connected() || (dt >= 1000 && !cli.availableForWrite())) cli.abort();  // solta o PCB; os próximos pedaços saem na hora
+#else
   server.sendContent(chunk);
-  chunk = "";  // conserva a capacidade para o próximo pedaço, sem fragmentar o heap
-#ifdef ESP8266
-  if (!cli.connected()) cli.abort();  // cliente fechou: solta o PCB sem esperar timeout
 #endif
+  chunk = "";  // conserva a capacidade para o próximo pedaço, sem fragmentar o heap
   yield();
 }
 
@@ -109,7 +116,7 @@ void jsonEnd(String &chunk) {
 
 extern "C" char _heap_start[];  // fim do BSS (linker): daqui até o fim da DRAM (0x3FFFC000) é o heap
 
-uint8_t diagWhere = 0;  // o que o laço está fazendo de demorado: 1 clima, 2 aviso (diag.stallAt); 0 = outro
+uint8_t diagWhere = 0;  // o que o laço está fazendo de demorado: 1 clima, 2 aviso, 3 navegador lento para receber, 4 pedido do painel (diag.stallAt); 0 = outro
 
 static uint32_t diagStall = 0;  // maior intervalo entre dois laços desde que ligou (ms)
 

@@ -29,7 +29,7 @@ struct Rede { std::string recebido; bool viva = true, cortada = false; };
 struct WiFiClient { std::shared_ptr<Rede> r; bool connected() { return r && r->viva; } void abort() { if (r) { r->cortada = true; r->viva = false; } }
   void setNoDelay(bool) {} void setTimeout(int) {} int availableForWrite() { return espaco; }
   size_t write(const uint8_t *b, size_t n) { assert((int)n <= espaco); espaco -= n; r->recebido.append((const char *)b, n); return n; } };
-static int metodo, atendidos;
+static uint8_t diagWhere; static int metodo, atendidos;
 struct { WiFiClient c; size_t len = 0; WiFiClient &client() { return c; } int method() { return metodo; } void sendHeader(const char *, const char *) {}
   void setContentLength(size_t n) { len = n; } void send_P(int, PGM_P, PGM_P) {} void handleClient() { atendidos++; } } server;
 ${src.slice(a, b)}

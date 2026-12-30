@@ -410,13 +410,10 @@ void sendStorage() {
       if (fsKeep(p)) chunk += F(",\"k\":1");
       chunk += '}';
       n++;
-      if (chunk.length() > 700) {
-        server.sendContent(chunk);
-        chunk = "";
-      }
+      if (chunk.length() > 700) jsonFlush(chunk);
       yield();
     }
-    if (chunk.length()) server.sendContent(chunk);
+    jsonFlush(chunk);
   }
   server.sendContent("]}");
   server.sendContent("");  // fim da resposta em partes

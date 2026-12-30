@@ -11,6 +11,7 @@ static const uint8_t LANG_PACK = 6;  // valor de cfg.lang / uiLang
 bool langPackOpen();   // abre e confere /lang.pack (depois do fsMount); false = sem pacote utilizável
 void langPackClose();  // fecha o arquivo: antes de formatar, apagar ou trocar o pacote
 bool langPackOn();
+bool langPackStored(char code[5]);  // há um /lang.pack guardado (em uso ou não)? lê só o cabeçalho; "?" = ilegível
 bool langPackText(uint32_t hash, char *dst, size_t n);  // texto do tr() de hash `hash` (FNV-1a do português)
 bool langPackGlyph(uint16_t cp, uint8_t *out18);       // bitmap 12x12 do code point
 uint8_t langPackOrder();                                // 0 = "SEG 16 DEZ"; 1 = "12月16日 周三"

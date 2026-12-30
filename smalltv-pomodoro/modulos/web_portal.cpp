@@ -393,6 +393,8 @@ static uint32_t cfgVersion() {
   fnvMix(h, &wifiDowngrades, sizeof wifiDowngrades);
   fnvMix(h, &timeGuard.undone, sizeof timeGuard.undone);
   fnvMix(h, &timeGuard.confirmed, sizeof timeGuard.confirmed);
+  const uint32_t lpCrc = langPackCrc();  // trocar chinês por coreano, ou formatar, não muda a Settings
+  fnvMix(h, &lpCrc, sizeof lpCrc);
   return h;
 }
 
@@ -533,6 +535,13 @@ static void sendState() {
         char lp[40];
         snprintf_P(lp, sizeof lp, PSTR(",\"lp\":{\"c\":\"%s\",\"crc\":\"%08x\"}"), langPackCode(), (unsigned)langPackCrc());
         j += lp;
+      } else if (fsOk) {  // guardado e fora de uso: o painel mostra o botão de apagar
+        char lk[5];
+        if (langPackStored(lk)) {
+          j += F(",\"lpk\":\"");
+          j += lk;
+          j += '"';
+        }
       }
     }
     j += F(",\"rot\":\"");
@@ -1470,6 +1479,17 @@ void setupWeb() {
   });
   server.on(F("/api/format"), HTTP_POST, [] {
     if (!guard()) return;
+    if (!fsOk && fsLayout2()) {  // não abriu ao ligar: o fsMount tenta de novo e só apaga se falhar outra vez
+      if (fsMark.magic == FS_MAGIC) {  // sem FS2A a migração não terminou: o próximo início já refaz, lendo o FS antigo
+        fsMark.magic = FS_PEDE;
+        EEPROM.put(FS_OFF, fsMark);
+        EEPROM.commit();
+      }
+      server.send_P(200, PSTR("text/plain"), PSTR("ok"));
+      delay(300);
+      safeRestart();
+      return;
+    }
     stopAlbum();
     liveImageClear();
     langPackClose();

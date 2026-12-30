@@ -467,6 +467,15 @@ static int checkIncremental(const char *name, UiState s, bool pomo) {
 
 // Pacotes de mostrador (faces/*.json na raiz do repositório): prévia em out/pack-<id>.raw e
 // o mesmo teste de redesenho dos mostradores embutidos.
+// idioma das prévias traduzidas: 1 a 5 do firmware, 6 e 7 dos pacotes zh e ko; 0 volta ao português e fecha o pacote
+extern const char *langPackSimFile;
+static const char *const PL[7] = {"en", "es", "de", "ru", "fr", "zh", "ko"};
+static void idiomaPrevia(uint8_t l) {
+  langPackClose();
+  langPackSimFile = l == 6 ? "out/lang-zh.pack" : l == 7 ? "out/lang-ko.pack" : nullptr;
+  if (langPackSimFile && !langPackOpen()) printf("prévia: %s não abriu\n", langPackSimFile);
+  uiSetLang(l > 5 ? LANG_PACK : l);
+}
 static int testPackages(const UiState &pomo) {
   int fails = 0, packs = 0;
   DIR *dir = opendir("../faces");
@@ -497,9 +506,8 @@ static int testPackages(const UiState &pomo) {
       static Frame refP, langP;
       uiBegin(&refP);
       uiRenderClock(st);
-      static const char *const PL[5] = {"en", "es", "de", "ru", "fr"};
-      for (uint8_t l = 1; l <= 5; l++) {
-        uiSetLang(l);
+      for (uint8_t l = 1; l <= 7; l++) {
+        idiomaPrevia(l);
         uiBegin(&langP);
         uiRenderClock(st);
         if (memcmp(langP.px, refP.px, sizeof refP.px) != 0) {
@@ -512,7 +520,7 @@ static int testPackages(const UiState &pomo) {
           if (of) { fwrite(langP.px, 2, 240 * 240, of); fclose(of); }
         }
       }
-      uiSetLang(0);
+      idiomaPrevia(0);
     }
     if (strstr(buf, "\"frames\"") || strstr(buf, "\"glow\"")) {  // sprite animado: alguns quadros da animação para conferir
       for (int k = 1; k <= 3; k++) {
@@ -2262,9 +2270,8 @@ int main() {
     static Frame refF, langF;
     uiBegin(&refF);
     uiRenderClock(g);
-    static const char *const PL[5] = {"en", "es", "de", "ru", "fr"};
-    for (uint8_t l = 1; l <= 5; l++) {
-      uiSetLang(l);
+    for (uint8_t l = 1; l <= 7; l++) {
+      idiomaPrevia(l);
       uiBegin(&langF);
       uiRenderClock(g);
       if (memcmp(langF.px, refF.px, sizeof refF.px) != 0) {
@@ -2276,7 +2283,7 @@ int main() {
         if (of) { fwrite(langF.px, 2, 240 * 240, of); fclose(of); }
       }
     }
-    uiSetLang(0);
+    idiomaPrevia(0);
   }
 
   // ---- Pomodoro ----

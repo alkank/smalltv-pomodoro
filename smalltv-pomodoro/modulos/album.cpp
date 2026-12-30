@@ -744,7 +744,7 @@ void restoreActivePack() {
     uiInvalidate();
     return;
   }
-  if (cfg.theme == THEME_PACK) cfg.theme = THEME_MATRIX;
+  if (cfg.theme == THEME_PACK && fsOk) cfg.theme = THEME_MATRIX;  // memória que não abriu: a escolha fica para quando ela voltar
   uiInvalidate();
 }
 

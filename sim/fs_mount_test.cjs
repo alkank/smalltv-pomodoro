@@ -1,9 +1,11 @@
 // Montagem e recuperação automática do LittleFS (storage_stats.cpp) + contratos de /rec/wipe e /api/panel:
 //  1. 4M2M saudável com marca FS2A: não formata e remove /live.tmp e /live.jpg;
-//  2. 4M2M com marca FS2A e begin() falhando (volta de outro firmware): formata, recria pastas, marca pend=1 e NÃO lê 0x100000;
-//  3. 4M2M com marca FS2A e usedBytes > totalBytes (corrompido, ex.: smalltv-mod): não apaga /live.*, salva Keep válido (descarta arquivos corrompidos), formata, restaura e marca pend=1;
+//  2. 4M2M com marca FS2A e begin() falhando: tenta 3 vezes e NÃO formata nem grava a EEPROM (fsOk = false); uma falha
+//     passageira abre na 2ª ou na 3ª tentativa. Com o pedido da pessoa (FS_PEDE, /api/format): se abrir, nada é apagado;
+//     se não, formata, recria pastas, marca pend=1 e NÃO lê 0x100000;
+//  3. 4M2M com marca FS2A e usedBytes > totalBytes (corrompido, ex.: smalltv-mod): sem pedido não formata; com pedido não apaga /live.*, salva Keep válido (descarta arquivos corrompidos), formata, restaura e marca pend=1;
 //  4. Migração 4M3M -> 4M2M (sem marca, 0x200000 não monta): lê Keep do FS antigo (0x100000), formata, restaura e grava marca;
-//  5. Falha em format(): fsOk = false, não grava marca na EEPROM e não entra em loop;
+//  5. Falha em format() (pedido): fsOk = false, não grava marca na EEPROM e não entra em loop;
 //  6. Marca FS2A apagada (corte no commit da EEPROM) com FS são e /.l2: regrava a marca e não formata (stats e fotos intactos);
 //  7. Sem marca, FS de outro firmware que monta mas não tem /.l2 (#318): continua formatando, sem ler o FS antigo;
 //  8. Sem marca e FS que não monta (ou used > total, mesmo com /.l2): continua formatando;
@@ -63,6 +65,18 @@ const sessoes = fs.readFileSync(path.join(__dirname, '../smalltv-pomodoro/sessoe
   .split('\n').filter(l => !l.startsWith('#pragma once') && !l.startsWith('#include ')).join('\n');
 const appsKey = fn('static bool appsKeyOk(const char *k, size_t n) {');
 const keepValid = fn('static bool keepValid(const char *path, const uint8_t *data, size_t len) {');
+const pede = (fs.readFileSync(path.join(__dirname, '../smalltv-pomodoro/app.h'), 'utf8').match(/FS_PEDE = (0x[0-9A-F]+);/) || [])[1];
+if (!pede) throw Error('app.h: falta FS_PEDE');
+// Memória que não abre: o painel mora nela, então o botão Formatar tem que estar no carregador (que fica no firmware)
+{
+  const a = source.indexOf('server.on(F("/api/format"), HTTP_POST'), api = source.slice(a, source.indexOf('\n  });', a));
+  const g = api.indexOf('guard()'), p = api.indexOf('fsMark.magic = FS_PEDE;'), f = api.indexOf('LittleFS.format()');
+  if (!api.includes('if (fsMark.magic == FS_MAGIC) {') || !fn('void restoreActivePack() {').includes('cfg.theme == THEME_PACK && fsOk) cfg.theme = THEME_MATRIX')) throw Error('memoria fechada: sem FS_PEDE por cima da migracao e sem perder o mostrador escolhido');
+  if (g < 0 || p < g || f < p || !api.includes('if (!fsOk && fsLayout2())')) throw Error('/api/format: com a memória fechada, grava FS_PEDE e reinicia');
+  const l = fs.readFileSync(path.join(__dirname, '../web/loader.html'), 'utf8');
+  if (!/if\(srv==4\)/.test(l) || !/if\(confirm\(tx\(6\)\)\)fetch\('\/api\/format',\{method:'POST',headers:\{'X-SmallTV':'1'\}\}\)/.test(l))
+    throw Error('loader.html: com a memória indisponível, oferece Formatar com confirmação');
+}
 const migr = (fs.readFileSync(path.join(__dirname, '../smalltv-pomodoro/app.h'), 'utf8').match(/FS_MIGR = (0x[0-9A-F]+);/) || [])[1] || '0x46534D47';
 const fsMarkFile = fn('static void fsMarkFile() {');
 const fsMount = fn('void fsMount() {');
@@ -82,6 +96,7 @@ fs.writeFileSync(out, `#include <cstdint>
 struct String : std::string { using std::string::string; String(const std::string &s) : std::string(s) {} };
 static const char *tr(const char *pt, const char *, const char *) { return pt; }
 static void message(const char *, const char *, const char *) {}
+static void delay(int) {}
 static void langPackClose() {}  // lang_pack.h: o pacote de idioma fecha antes do format
 
 ${sessoes}
@@ -91,7 +106,7 @@ struct StatsHead { uint32_t magic; uint16_t lastDay, best; uint32_t total; };
 const uint32_t STATS_MAGIC = 0x544F4D31;
 const uint16_t STATS_DAYS = 371;
 struct FsMark { uint32_t magic; uint8_t pend; };
-const uint32_t FS_MAGIC = 0x46533241, FS_MIGR = ${migr};
+const uint32_t FS_MAGIC = 0x46533241, FS_MIGR = ${migr}, FS_PEDE = ${pede};
 const int FS_OFF = 433;
 static FsMark fsMark = {0, 0};
 static bool fsOk = false;
@@ -140,6 +155,7 @@ struct FSImplPtr {
 
 using Disk = std::map<std::string, std::vector<uint8_t>>;
 static Disk curDisk, oldDisk;
+static int curFalhas = 0;  // begin() falha n vezes e depois responde curBegin (falha passageira)
 static bool curBegin = true, curInfo = true, curFormat = true, oldBegin = true, curFull = false;
 static size_t curUsed = 0, curTotal = 2072576;
 static int curBeginCalls = 0, curFormatCalls = 0, curEndCalls = 0, curRemoveBeforeFormat = 0, oldBeginCalls = 0, curWriteOpens = 0;
@@ -156,6 +172,7 @@ struct FS {
   bool begin() {
     if (isOld) { oldBeginCalls++; return oldBegin; }
     curBeginCalls++;
+    if (curFalhas > 0) { curFalhas--; return false; }
     return curBegin;
   }
   void end() { if (!isOld) curEndCalls++; }
@@ -215,7 +232,7 @@ static void resetEnv() {
   curBegin = true; curInfo = true; curFormat = true; oldBegin = true; curFull = false;
   curUsed = 1024; curTotal = 2072576;
   curBeginCalls = curFormatCalls = curEndCalls = curRemoveBeforeFormat = oldBeginCalls = curWriteOpens = 0;
-  corteEscrita = -1;
+  corteEscrita = -1; curFalhas = 0;
   eeMark = {0, 0}; eeCommits = 0; fsMark = {0, 0}; fsOk = false; layout2 = true;
 }
 
@@ -231,20 +248,55 @@ int main() {
   assert(fsOk && curFormatCalls == 0 && oldBeginCalls == 0 && eeCommits == 0 && curWriteOpens == 0);
   assert(!curDisk.count("/live.tmp") && !curDisk.count("/live.jpg") && curDisk.count("/image/a.jpg"));
 
-  // 2. 4M2M com marca FS2A, begin() falha (volta de outro firmware): formata sem ler 0x100000 e marca pend=1
+  // 2. 4M2M com marca FS2A, begin() sempre falha: 3 tentativas, nada formatado, nada gravado
   resetEnv();
   eeMark = {FS_MAGIC, 0};
+  curBegin = false;
+  curDisk["/image/a.jpg"] = {5, 6};
+  fsMount();
+  assert(!fsOk && curBeginCalls == 3 && curFormatCalls == 0 && oldBeginCalls == 0 && eeCommits == 0 && curWriteOpens == 0);
+  assert(curDisk.count("/image/a.jpg") && eeMark.magic == FS_MAGIC);
+  // 2b. falha passageira: abre na 2a ou na 3a tentativa, com e sem pedido, e nada se perde
+  for (uint32_t marca : {FS_MAGIC, FS_PEDE}) for (int falhas = 1; falhas < 3; falhas++) for (uint8_t pend = 0; pend < 2; pend++) {
+    resetEnv();
+    eeMark = {marca, pend};
+    curFalhas = falhas;
+    curDisk["/.l2"] = {};
+    curDisk["/image/a.jpg"] = {5, 6};
+    Disk antes = curDisk;
+    fsMount();
+    assert(fsOk && curBeginCalls == falhas + 1 && curFormatCalls == 0 && curDisk == antes);
+    assert(eeMark.magic == FS_MAGIC && eeMark.pend == pend && eeCommits == (marca == FS_PEDE));
+  }
+  // 2c. pedido com a memoria abrindo, mas sem /.l2 (vinda da 1.27): tambem nao apaga
+  resetEnv();
+  eeMark = {FS_PEDE, 0};
+  curDisk["/image/a.jpg"] = {5, 6};
+  fsMount();
+  assert(fsOk && curFormatCalls == 0 && curDisk.count("/image/a.jpg") && eeMark.magic == FS_MAGIC);
+
+  // 2d. pedido e begin() falhando (volta de outro firmware): formata sem ler 0x100000 e marca pend=1
+  resetEnv();
+  eeMark = {FS_PEDE, 0};
   curBegin = false;
   oldDisk["/stats.bin"] = makeStats(STATS_MAGIC);
   fsMount();
   assert(fsOk && curFormatCalls == 1 && oldBeginCalls == 0 && curRemoveBeforeFormat == 0);
-  assert(eeMark.magic == FS_MAGIC && eeMark.pend == 1 && eeCommits == 1);
+  assert(eeMark.magic == FS_MAGIC && eeMark.pend == 1 && eeCommits == 2);
   assert(createdDirs == (std::vector<std::string>{"/image", "/gif", "/faces"}));
   assert(curDisk.count("/.l2"));
 
-  // 3. 4M2M com marca FS2A, begin() ok mas usedBytes > totalBytes (corrompido): salva Keep valido, descarta corrompidos e formata
+  // 3. 4M2M com marca FS2A, begin() ok mas usedBytes > totalBytes (corrompido): sem pedido nao formata e fecha a memoria
   resetEnv();
   eeMark = {FS_MAGIC, 0};
+  curUsed = 4294279168u;
+  curDisk["/image/a.jpg"] = {5, 6};
+  curDisk["/live.jpg"] = {1};
+  fsMount();
+  assert(!fsOk && curBeginCalls == 3 && curEndCalls == 3 && curFormatCalls == 0 && eeCommits == 0 && curDisk.size() == 2);
+  // com pedido: salva Keep valido, descarta corrompidos e formata
+  resetEnv();
+  eeMark = {FS_PEDE, 0};
   curUsed = 4294279168u;
   curDisk["/live.tmp"] = {1};
   curDisk["/stats.bin"] = makeStats(STATS_MAGIC, 9);
@@ -267,7 +319,7 @@ int main() {
 
   // 3b. Keep corrompido (magic errado, sessoes sem \\n, apps.key curta, hooks com byte nulo) e descartado
   resetEnv();
-  eeMark = {FS_MAGIC, 0};
+  eeMark = {FS_PEDE, 0};
   curUsed = curTotal + 8192;
   curDisk["/stats.bin"] = makeStats(0x12345678u);
   curDisk["/sessoes.txt"] = strBytes("SemFim");
@@ -296,10 +348,19 @@ int main() {
 
   // 5. Falha em format(): fsOk = false e nao grava marca na EEPROM
   resetEnv();
-  eeMark = {FS_MAGIC, 0};
+  eeMark = {FS_PEDE, 0};
   curBegin = false; curFormat = false;
   fsMount();
-  assert(!fsOk && curFormatCalls == 1 && eeCommits == 0);
+  assert(!fsOk && curFormatCalls == 1 && eeMark.magic == FS_PEDE);
+  // 5b. energia cai logo depois do format() pedido: o inicio seguinte nao formata de novo e ainda oferece o backup
+  resetEnv();
+  eeMark = {FS_PEDE, 0};
+  curBegin = false;
+  corteEscrita = 0;
+  { bool caiu = false; try { fsMount(); } catch (Corte &) { caiu = true; } assert(caiu && curFormatCalls == 1); }
+  corteEscrita = -1; fsMark = {0, 0}; fsOk = false;
+  fsMount();
+  assert(fsOk && curFormatCalls == 1 && eeMark.magic == FS_MAGIC && eeMark.pend == 1);
 
   // 6. Marca FS2A apagada (corte no meio do EEPROM.commit do setBootCount), FS sao com /.l2: regrava a marca sem formatar
   for (FsMark lost : {FsMark{0, 0}, FsMark{0xFFFFFFFFu, 0xFF}}) {
@@ -425,7 +486,7 @@ int main() {
     assert(fsOk && curFormatCalls == formatos && eeCommits == gravou);
   }
 
-  puts("fs_mount: 4M2M saudavel, begin falha, used>total com Keep validado, migracao 4M3M->4M2M, falha de format(), "
+  puts("fs_mount: 4M2M saudavel, begin falha sem formatar, falha passageira, pedido de formatar, used>total com Keep validado, migracao 4M3M->4M2M, falha de format(), "
        "marca perdida com /.l2, outro firmware sem /.l2, vindo da 1.27.0, Keep so do FS atual, memoria cheia e queda de energia na migracao");
   return 0;
 }

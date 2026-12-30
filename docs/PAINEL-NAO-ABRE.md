@@ -1,4 +1,4 @@
-> 🇺🇸 **In English:** if the panel shows *"Could not download the panel from the website"* with *"Painel invalido"* below it, the browser did download the panel but the clock could not store it. After trying other firmwares this means the clock's file storage is unreadable, damaged or full. Open `http://CLOCK-IP/api/state` and look at `"fs":`. If `"ok":0`, or `used` is larger than or close to `total`, format the storage with `curl -X POST -H "X-SmallTV: 1" http://CLOCK-IP/api/format` (add `-u admin:PASSWORD` if the panel has a password). With `"ok":1`, first save your focus history from `http://CLOCK-IP/api/stats`. From 1.28.1 on, when the storage does not open, the error page itself has a "Format storage" button. Details below, in Portuguese.
+> 🇺🇸 **In English:** if the panel shows *"Could not download the panel from the website"* with *"Painel invalido"* below it, the browser did download the panel but the clock could not store it. After trying other firmwares this means the clock's file storage is unreadable, damaged or full. Open `http://CLOCK-IP/api/state` and look at `"fs":`. If `"ok":0`, or `used` is larger than or close to `total`, format the storage with `curl -X POST -H "X-SmallTV: 1" http://CLOCK-IP/api/format` (add `-u admin:PASSWORD` if the panel has a password). With `"ok":1`, first save your focus history from `http://CLOCK-IP/api/stats`. From 1.28.1 on, when the storage does not open, the error page itself has a "Format storage" button. On 1.28.1, reload the page before tapping it. Details below, in Portuguese.
 
 # O painel não abre: "Não deu para baixar o painel do site"
 
@@ -47,7 +47,7 @@ Se apareceu `"ok":1`, o histórico ainda está lá e a formatação vai apagá-l
 
 ## 3. Formate a memória de arquivos
 
-**A partir da 1.28.1:** quando a memória não abre, a própria tela de erro mostra o botão **Formatar memória**. O relógio nunca formata sozinho nesse caso. Toque no botão, confirme e espere o relógio reiniciar. Se o botão não aparecer (versão mais antiga, ou memória que abre mas está cheia ou corrompida), use um dos comandos abaixo.
+**A partir da 1.28.1:** quando a memória não abre, a própria tela de erro mostra o botão **Formatar memória**. O relógio nunca formata sozinho nesse caso. Toque no botão, confirme e espere o relógio reiniciar. Na 1.28.1, recarregue a página antes de tocar no botão: se o relógio já tiver voltado ao normal, uma página antiga apaga os arquivos. A partir da 1.28.2 a página confere isso sozinha, e o botão aparece mesmo sem internet. Se o botão não aparecer (versão mais antiga, ou memória que abre mas está cheia ou corrompida), use um dos comandos abaixo.
 
 **Pelo navegador** (mais rápido, direto na página do erro):
 

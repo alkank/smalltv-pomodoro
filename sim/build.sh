@@ -64,6 +64,7 @@ node brilho_loop_test.cjs out/brilho_loop.cpp && $CXX -O1 -std=c++17 -w out/bril
 node sessoes_test.cjs out/sessoes.cpp && $CXX -O1 -std=c++17 -w out/sessoes.cpp -o "out/sessoes_$BIN" && "./out/sessoes_$BIN" || exit 1
 node sessoes_lista_painel.cjs || exit 1
 node painel_test.cjs
+node carregador_test.cjs || exit 1
 node state_cfg_test.cjs out/state_cfg.cpp && $CXX -O1 -std=c++17 -w out/state_cfg.cpp -o "out/state_cfg_$BIN" && "./out/state_cfg_$BIN" || exit 1
 $CXX -O1 -std=c++17 album_shuffle_test.cpp -o "out/album_shuffle_$BIN" && "./out/album_shuffle_$BIN" || exit 1
 node clima_leitura_test.cjs out/clima_leitura.cpp && $CXX -O1 -std=c++17 -w out/clima_leitura.cpp -o "out/clima_leitura_$BIN" && "./out/clima_leitura_$BIN" || exit 1

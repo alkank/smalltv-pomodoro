@@ -389,7 +389,7 @@ void sendStorage() {
              (unsigned long)(fsOk ? fi.usedBytes : 0),
              (unsigned long)(fsOk ? fi.totalBytes : 0),
              (unsigned long)(fsOk ? fi.blockSize : 0));
-  server.sendContent(head);
+  webSendPart(head);
   std::vector<String> dirs = {"/"};
   bool first = true;
   int n = 0;
@@ -415,8 +415,8 @@ void sendStorage() {
     }
     jsonFlush(chunk);
   }
-  server.sendContent("]}");
-  server.sendContent("");  // fim da resposta em partes
+  webSendPart("]}");
+  webSendPart("");  // fim da resposta em partes
 }
 
 // apaga a pasta p e tudo dentro (no máximo 8 níveis); os nomes são lidos antes de apagar

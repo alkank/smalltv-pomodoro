@@ -76,6 +76,7 @@ bool recoveryMode = false;  // sendStats dispensa a senha na recuperação (conf
 bool hostOk() { return true; }
 bool deny() { return false; }
 ${fn('void jsonBegin() {')}
+${fn('void webSendPart(')}
 ${fn('void jsonFlush(')}
 ${fn('void jsonEnd(')}
 ${fn('bool statsRead(')}

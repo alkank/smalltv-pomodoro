@@ -9,8 +9,10 @@ ESP8266WebServer server(80);
 #ifdef ESP8266
 // TCP_NODELAY + prazo curto de envio: roda dentro do handler, após o core ajustar HTTP_MAX_SEND_WAIT (5 s). O prazo é de
 // cada objeto WiFiClient, não da conexão: tem que ser no do servidor (referência), que é quem escreve; numa cópia não vale.
-// 2 s: cabe uma retransmissão do TCP (1 a 1,5 s) numa rede fraca.
+// 2 s: cobre a maioria das retransmissões do TCP numa rede fraca.
 #define WEB_SEND_MS 2000
+#define WEB_PART 1000  // pedaço que cabe inteiro no buffer de envio do TCP
+static_assert(TCP_SND_BUF >= WEB_PART + 12, "o pedaço não cabe no buffer do TCP: webSendPart cortaria tudo");
 static void webFastClient() {
   WiFiClient &cli = server.client();
   cli.setNoDelay(true);
@@ -89,28 +91,42 @@ void jsonBegin() {
   server.send(200, PSTR("application/json"), "");
 }
 
-// Quem para de receber no meio (aba suspensa, Wi-Fi ruim) perde a conexão depois de um prazo só: sem isso cada pedaço
-// esperava de novo, com a tela parada (7,9 s medidos), e o JSON ainda saía furado.
-void jsonFlush(String &chunk) {
-  if (!chunk.length()) return;
+// Um pedaço da resposta em partes; vazio = fim. Só escreve quando o pedaço inteiro cabe no buffer do TCP, então o envio do
+// core não fica esperando no meio. Quem para de receber (aba suspensa, Wi-Fi ruim) perde a conexão depois de um prazo só e
+// os próximos pedaços voltam na hora: antes cada um esperava de novo, com a tela parada (7,9 s medidos), e o JSON saía furado.
+void webSendPart(const String &part) {
 #ifdef ESP8266
   WiFiClient cli = server.client();
-  uint32_t t0 = millis();
-  while (cli.connected() && !cli.availableForWrite() && millis() - t0 < WEB_SEND_MS) delay(1);
-  if (cli.connected() && cli.availableForWrite()) server.sendContent(chunk);
-  uint32_t dt = millis() - t0;
-  if (dt >= 500) diagWhere = 3;
-  if (!cli.connected() || (dt >= 1000 && !cli.availableForWrite())) cli.abort();  // solta o PCB; os próximos pedaços saem na hora
+  const char *p = part.c_str();
+  size_t n = part.length();
+  do {
+    size_t k = n < WEB_PART ? n : WEB_PART;
+    uint32_t t0 = millis();
+    while (cli.connected() && cli.availableForWrite() < (int)k + 12 && millis() - t0 < WEB_SEND_MS) delay(1);  // 12: tamanho e CRLFs
+    if (millis() - t0 >= 500) diagWhere = 3;
+    if (!cli.connected() || cli.availableForWrite() < (int)k + 12) {
+      cli.abort();  // solta o PCB sem esperar timeout
+      return;
+    }
+    server.sendContent_P(p, k);
+    p += k;
+    n -= k;
+  } while (n);
 #else
-  server.sendContent(chunk);
+  server.sendContent(part);
 #endif
+}
+
+void jsonFlush(String &chunk) {
+  if (!chunk.length()) return;
+  webSendPart(chunk);
   chunk = "";  // conserva a capacidade para o próximo pedaço, sem fragmentar o heap
   yield();
 }
 
 void jsonEnd(String &chunk) {
   jsonFlush(chunk);
-  server.sendContent("");
+  webSendPart("");
 }
 
 
@@ -554,13 +570,13 @@ static void sendState() {
     j += F(",\"rot\":\"");
     jsonFlush(j);
     if (rotList.length()) {
-      server.sendContent(rotList);
+      webSendPart(rotList);
       yield();
     }
     j = F("\",\"rott\":\"");
     jsonFlush(j);
     if (rotTimes.length()) {
-      server.sendContent(rotTimes);
+      webSendPart(rotTimes);
       yield();
     }
     j = F("\"}");

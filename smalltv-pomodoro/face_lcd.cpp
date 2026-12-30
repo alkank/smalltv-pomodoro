@@ -131,13 +131,13 @@ void themeLcd(const UiState &s, bool full) {
     textR(218, 36, 2, LCD_ON, b);
     if (s.hour12 && s.timeOk) text(66, 40, 1, LCD_ON, s.now.tm_hour < 12 ? "AM" : "PM");
   }
-  // dígitos DSEG7 de 66 px (41 de largura), centrados nos dois-pontos em x=120, alinhados à data e aos segundos (x 22 a 218)
-  const int X[4] = {22, 70, 129, 177}, Y = 70, H = 66;
+  // dígitos DSEG7 de 70 px (43 de largura), centrados nos dois-pontos em x=120, com 10 px até a borda do visor
+  const int X[4] = {18, 68, 129, 179}, Y = 67, H = 70;
   drawDsegTime4(X, Y, H, s, full);
   bool colon = !s.timeOk || s.now.tm_sec % 2 == 0;
   if (full || colon != lastColon) {
-    G->fillCircle(120, Y + 20, 4, colon ? LCD_ON : LCD_GHOST);
-    G->fillCircle(120, Y + 46, 4, colon ? LCD_ON : LCD_GHOST);
+    G->fillCircle(120, Y + 21, 4, colon ? LCD_ON : LCD_GHOST);
+    G->fillCircle(120, Y + 49, 4, colon ? LCD_ON : LCD_GHOST);
     lastColon = colon;
   }
   // segundos pequenos

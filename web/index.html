@@ -513,7 +513,7 @@ const CATX=[];  // nome e descrição dos mostradores da galeria em cada idioma:
 // o inglês é a base: vem no painel e é o que aparece sem escolha guardada ou sem o dicionário
 let LG=1;try{const l=localStorage.lg||localStorage.lang;if(l&&LANGS[l])LG=+l}catch(e){}
 // respostas do firmware (em português, sem acento) que o painel mostra
-const FWT=Object.assign(Object.create(null),{"Memoria cheia":"Storage full","Sistema de arquivos indisponivel":"File system unavailable","Pacote nao encontrado":"Face not found","Nao foi possivel apagar":"Could not delete","Pomodoro em andamento":"Pomodoro in progress","Arquivo invalido":"Invalid file","Senha removida":"Password removed","Senha definida (usuario: admin)":"Password set (user: admin)","Senha atual incorreta":"Wrong current password","Senha muito longa (max 23)":"Password too long (max 23)"});
+const FWT=Object.assign(Object.create(null),{"Memoria cheia":"Storage full","Sistema de arquivos indisponivel":"File system unavailable","Pacote nao encontrado":"Face not found","Nao foi possivel apagar":"Could not delete","Pomodoro em andamento":"Pomodoro in progress","Arquivo invalido":"Invalid file","Senha removida":"Password removed","Senha definida (usuario: admin)":"Password set (user: admin)","Senha atual incorreta":"Wrong current password","Senha muito longa (max 23)":"Password too long (max 23)","Arquivo grande demais":"File too large","Falha ao criar arquivo":"Could not create the file","Envio interrompido":"Upload interrupted","Use JPG ou GIF":"Use JPG or GIF","Proibido":"Not allowed","falhou":"failed"});
 // t('text {0}',a,b): tradução do texto em inglês, com {0}, {1}... trocados
 const tr=s=>LG==1?s:LG>2?I18X[LG][s]||s:I18N[s]?I18N[s][LG?1:0]:s,t=(s,...a)=>(LG?tr(FWT[s]||s):FWT[s]?s:tr(s)).replace(/\{(\d)\}/g,(m,i)=>a[i]);
 const catT=(id,i)=>{const c=CATX[LG]&&CATX[LG][id];return Array.isArray(c)?c[i]:''};
@@ -531,7 +531,7 @@ const TZV='__TZV__',TZI='__TZI__';  // tabela de fusos publicada (panel/tz-<cód
 let i18Fail=-1;  // idioma já avisado
 // Sem internet: usa o dicionário guardado de uma versão anterior, se houver; senão avisa uma vez e fica em inglês.
 // Em inglês o arquivo base só traz os nomes da galeria: falha calada.
-function loadI18n(){const l=LG,warn=()=>{if(l!=1&&l==LG&&i18Fail!=l){i18Fail=l;toast('Translation unavailable (needs internet)')}},refresh=()=>{i18n();buildFaces();schips();drawGame();if(st){$('curimg').dataset.k='';load(st)}};
+function loadI18n(){const l=LG,warn=()=>{if(l!=1&&l==LG&&i18Fail!=l){i18Fail=l;toast('Translation unavailable (needs internet)')}},refresh=()=>{sessKey='';i18n();buildFaces();schips();drawGame();if(st){$('curimg').dataset.k='';load(st)}};
  const get=(key,V,SRI,url,use)=>{let c=null;try{c=JSON.parse(localStorage[key]||'null')}catch(e){}if(c&&c.v==V)return use(c,V);
   return fetch(V[0]=='_'?'/'+url:SITE+'panel/'+url.replace('.json','-'+V+'.json'),V[0]=='_'?{}:{integrity:SRI}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{use(d,V);try{localStorage[key]=JSON.stringify({...d,v:V})}catch(e){}},()=>c&&c.dict?use(c,'velho'):warn())};
  if(I18N._v!=I18V)get('i18n2',I18V,I18I,'i18n.json',(d,v)=>{Object.assign(I18N,d.dict,{_v:v});BUILTIN=d.builtin;[CATX[1],CATX[2]]=d.cat||[];refresh()});
@@ -559,7 +559,7 @@ function langPack(c,quiet){const k=LPK[c];if(!k)return;lpSent=1;const dev=k[0][0
  return fetch(dev?'/lang-'+c+'.pack':SITE+'panel/lang-'+c+'-'+k[0]+'.pack',dev?{}:{integrity:k[1]}).then(r=>{if(!r.ok)throw r.status;return r.blob()})
   .then(b=>{const fd=new FormData();fd.append('p',b,'lang.pack');return fetch('/api/lang',{method:'POST',body:fd})}).then(r=>{if(!r.ok)throw r.status;try{localStorage.lpc=c}catch(e){}return save({lang:6})})
   .then(()=>{if(!quiet)toast(t('Saved'))},()=>{toast(t('Could not install the language'));filled=false;if(st)load(st)})}
-function setLang(l){if(l==LG)return;LG=l;i18Fail=-1;try{localStorage.lg=l;localStorage.lang=l>5?1:l}catch(e){}loadI18n();i18n();buildFaces();schips();drawGame();if($('upd').classList.contains('v')&&!updating)showUpdate();$('curimg').dataset.k='';if(curTab==2)files();if($('cat').children.length)catalog()}
+function setLang(l){if(l==LG)return;LG=l;i18Fail=-1;sessKey='';try{localStorage.lg=l;localStorage.lang=l>5?1:l}catch(e){}loadI18n();i18n();buildFaces();schips();drawGame();if($('upd').classList.contains('v')&&!updating)showUpdate();$('curimg').dataset.k='';if(curTab==2)files();if($('cat').children.length)catalog()}
 
 let FACES=[];  // vem do firmware (/api/faces): embutidos (faces_list.h) + pacotes instalados
 // catálogo da galeria online (faces/ do repositório); localStorage.catalog troca a origem (testes)

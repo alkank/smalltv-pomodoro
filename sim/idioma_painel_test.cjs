@@ -23,9 +23,9 @@ const base = JSON.parse(web('i18n.json')), pt = Object.fromEntries(Object.entrie
   const a = html.indexOf('let i18Fail='), b = html.indexOf('// chamado por load()', a), src = html.slice(a, b);
   const espera = () => new Promise(r => setTimeout(r, 5));
   const abre = (LG, { rede = true, status = 200, guardado = {} } = {}) => {
-    const w = { avisos: [], pedidos: [], redesenhos: 0, I18N: Object.create(null), I18X: Array.from({ length: 8 }, () => Object.create(null)), rede, ls: { ...guardado }, on: {} };
-    const f = new Function('w', 'LG0', `let LG=LG0,BUILTIN=[],BUILTINX=[],st=null;const CATX=[],I18N=w.I18N,I18X=w.I18X,LANGS=['pt','en','es','de','ru','fr','zh','ko'],SITE='https://s/',I18V='nova',I18I='sri',
-      I18XV=[0,0,0,'nova','nova','nova','nova','nova'],I18XI=I18XV,localStorage=w.ls,toast=m=>w.avisos.push(m),i18n=()=>w.redesenhos++,buildFaces=()=>{},schips=()=>w.chips=1,drawGame=()=>{},$=()=>({dataset:{}}),load=()=>{};
+    const w = { avisos: [], pedidos: [], redesenhos: 0, chaves: [], I18N: Object.create(null), I18X: Array.from({ length: 8 }, () => Object.create(null)), rede, ls: { ...guardado }, on: {} };
+    const f = new Function('w', 'LG0', `let LG=LG0,BUILTIN=[],BUILTINX=[],st={},sessKey='desenhado';const CATX=[],I18N=w.I18N,I18X=w.I18X,LANGS=['pt','en','es','de','ru','fr','zh','ko'],SITE='https://s/',I18V='nova',I18I='sri',
+      I18XV=[0,0,0,'nova','nova','nova','nova','nova'],I18XI=I18XV,localStorage=w.ls,toast=m=>w.avisos.push(m),i18n=()=>w.redesenhos++,buildFaces=()=>{},schips=()=>w.chips=1,drawGame=()=>{},$=()=>({dataset:{}}),load=()=>w.chaves.push(sessKey);
       const addEventListener=(e,f)=>w.on[e]=f;
       const fetch=u=>{w.pedidos.push(u);return w.rede?Promise.resolve({ok:${status}==200,json:async()=>u.includes('i18n-nova')?{dict:{Hi:['Oi','Hola']},builtin:['es'],cat:[{x:['X','x']},{}]}:{dict:{Hi:'Hallo'},builtin:['de'],cat:{}}}):Promise.reject(new Error('rede'))};
       ${src};w.troca=l=>{LG=l;i18Fail=-1;loadI18n()};w.catx=CATX;loadI18n()`);
@@ -34,6 +34,8 @@ const base = JSON.parse(web('i18n.json')), pt = Object.fromEntries(Object.entrie
   let w = abre(0); await espera();
   assert.deepStrictEqual(w.pedidos, ['https://s/panel/i18n-nova.json']);
   assert(w.I18N.Hi[0] == 'Oi' && w.chips && w.ls.i18n2 && !w.avisos.length, 'português baixa, redesenha (com os filtros) e guarda');
+  assert.deepStrictEqual(w.chaves, [''], 'os planos de foco já desenhados em inglês são refeitos quando o dicionário chega');
+  assert(/LG=l;i18Fail=-1;sessKey='';/.test(html), 'e na troca de idioma');
   w = abre(3); await espera();
   assert(w.I18X[3].Hi == 'Hallo' && w.ls.i18n2_de && w.pedidos.length == 2, 'alemão: arquivo base e o próprio');
   // sem internet e sem nada guardado: um aviso só, nada quebra; quando a internet volta, baixa sozinho

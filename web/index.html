@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e0e10"><title>SmallTV</title><link rel="preconnect" href="https://davicorrea0.github.io" crossorigin><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%232e8034' d='M6 0h1v1h-1zM9 0h1v1h-1zM4 1h1v1h-1zM11 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM7 3h2v1h-2z'/%3E%3Cpath fill='%2360c454' d='M7 0h2v1h-2zM5 1h6v1h-6zM7 2h2v1h-2z'/%3E%3Cpath fill='%23a8261e' d='M3 2h1v1h-1zM12 2h1v1h-1zM2 3h1v1h-1zM13 3h1v1h-1zM1 4h1v1h-1zM14 4h1v1h-1zM1 5h1v1h-1zM14 5h1v1h-1zM0 6h1v1h-1zM15 6h1v1h-1zM0 7h1v1h-1zM15 7h1v1h-1zM0 8h1v1h-1zM15 8h1v1h-1zM0 9h1v1h-1zM15 9h1v1h-1zM0 10h1v1h-1zM15 10h1v1h-1zM1 11h1v1h-1zM14 11h1v1h-1zM1 12h1v1h-1zM14 12h1v1h-1zM2 13h2v1h-2zM12 13h2v1h-2zM4 14h8v1h-8z'/%3E%3Cpath fill='%23e8402f' d='M4 2h2v1h-2zM10 2h2v1h-2zM3 3h4v1h-4zM9 3h4v1h-4zM2 4h1v1h-1zM5 4h9v1h-9zM2 5h1v1h-1zM4 5h10v1h-10zM1 6h14v1h-14zM1 7h14v1h-14zM1 8h4v1h-4zM6 8h4v1h-4zM11 8h4v1h-4zM1 9h4v1h-4zM6 9h4v1h-4zM11 9h4v1h-4zM1 10h2v1h-2zM4 10h8v1h-8zM13 10h2v1h-2zM2 11h4v1h-4zM7 11h2v1h-2zM10 11h4v1h-4zM2 12h5v1h-5zM9 12h5v1h-5zM4 13h8v1h-8z'/%3E%3Cpath fill='%23ff9178' d='M3 4h2v1h-2zM3 5h1v1h-1z'/%3E%3Cpath fill='%23280e0c' d='M5 8h1v1h-1zM10 8h1v1h-1zM5 9h1v1h-1zM10 9h1v1h-1zM6 11h1v1h-1zM9 11h1v1h-1zM7 12h2v1h-2z'/%3E%3Cpath fill='%23ffa0a0' d='M3 10h1v1h-1zM12 10h1v1h-1z'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#0e0e10;--card:#18181b;--card2:#202024;--line:#2a2a2f;--fg:#f4f4f5;--mut:#8b8b93;--work:#ff5a47;--short:#3ecf7a;--long:#4f8dff;--ac:var(--work)}
@@ -479,7 +479,7 @@ body.noscr{overflow:hidden}
  <button data-t="3" onclick="tab(3)"><svg class="pi" aria-hidden="true"><use href="#i-ajustes"/></svg>Settings</button>
 </div></nav>
 
-<div id="sheet" onclick="if(event.target==this)closeSheet()"><div class="sbox"><button class="sclose" type="button" aria-label="Fechar" onclick="closeSheet()">×</button><div id="sheetc"></div></div></div>
+<div id="sheet" onclick="if(event.target==this)closeSheet()"><div class="sbox"><button class="sclose" type="button" aria-label="Close" onclick="closeSheet()">×</button><div id="sheetc"></div></div></div>
 <div id="toast"></div>
 
 <script>
@@ -505,29 +505,38 @@ function sessionMinutes(x){let n=+x.cycles;if(!n)return 0;let total=n*x.work+x.l
 function sessionDuration(m){return m>=60?(m/60|0)+'h'+(m%60?String(m%60).padStart(2,'0'):''):m+' min'}
 // ---------- idioma (o relógio guarda em cfg.lang; 6 = pacote baixado, que no painel é 6 = chinês ou 7 = coreano) ----------
 const LANGS=['pt','en','es','de','ru','fr','zh','ko'],I18N=Object.create(null),I18X=LANGS.map((_,i)=>i>2?Object.create(null):null);
-let BUILTIN=[],BUILTINX=LANGS.map(()=>[]);  // inglês/espanhol no arquivo base; os outros em arquivos próprios
+// nome e descrição dos mostradores embutidos: inglês aqui; português vem do firmware; espanhol no arquivo base; os outros em arquivos próprios
+const BEN=[["Matrix","Pixel art with weather and daily focus cards"],["Tomato","Pixel art scene that changes with the time and weather"],["Analog","Baton hands and bold markers"],["Weather","Big temperature and mini cards"],["Neon","Pink and cyan glowing tubes"],["Flip","Flipping cards with the Bebas Neue font"],["Retro LCD","80s digital watch (DSEG7 font)"],["Words","The time spelled out, in the clock language"],["Forecast","Today and the next 4 days, with rain and low/high"],["Forecast cards","Four days in cards, with the high in focus"],["Forecast LCD","Four days on the retro LCD screen"],["World","World map with the day and night band and your location dot"],["World watch","Wristwatch with map, city code and time zone"]];
+let BUILTIN=[],BUILTINX=LANGS.map(()=>[]);
 const CATX=[];  // nome e descrição dos mostradores da galeria em cada idioma: CATX[LG][id]
 // localStorage.lg vale para este painel; localStorage.lang fica em inglês nos idiomas 6 e 7, que um painel antigo (outro relógio, volta de versão) não conhece
-let LG=0;try{LG=+(localStorage.lg||localStorage.lang)||0;if(!LANGS[LG])LG=0}catch(e){}
-// t('texto {0}',a,b): tradução do texto em português, com {0}, {1}... trocados
-const t=(s,...a)=>(LG==0?s:LG<3&&I18N[s]?I18N[s][LG-1]:LG>=3&&(I18X[LG][s]||(I18N[s]&&I18N[s][0]))||s).replace(/\{(\d)\}/g,(m,i)=>a[i]);
+// o inglês é a base: vem no painel e é o que aparece sem escolha guardada ou sem o dicionário
+let LG=1;try{const l=localStorage.lg||localStorage.lang;if(l&&LANGS[l])LG=+l}catch(e){}
+// respostas do firmware (em português, sem acento) que o painel mostra
+const FWT=Object.assign(Object.create(null),{"Memoria cheia":"Storage full","Sistema de arquivos indisponivel":"File system unavailable","Pacote nao encontrado":"Face not found","Nao foi possivel apagar":"Could not delete","Pomodoro em andamento":"Pomodoro in progress","Arquivo invalido":"Invalid file","Senha removida":"Password removed","Senha definida (usuario: admin)":"Password set (user: admin)","Senha atual incorreta":"Wrong current password","Senha muito longa (max 23)":"Password too long (max 23)"});
+// t('text {0}',a,b): tradução do texto em inglês, com {0}, {1}... trocados
+const tr=s=>LG==1?s:LG>2?I18X[LG][s]||s:I18N[s]?I18N[s][LG?1:0]:s,t=(s,...a)=>(LG?tr(FWT[s]||s):FWT[s]?s:tr(s)).replace(/\{(\d)\}/g,(m,i)=>a[i]);
 const catT=(id,i)=>{const c=CATX[LG]&&CATX[LG][id];return Array.isArray(c)?c[i]:''};
 const tName=e=>catT(e.id,0)||(LG==1?e.name_en||e.name:LG==2?e.name_es||e.name:LG>=3?e.name_en||e.name:e.name),tDesc=e=>catT(e.id,1)||(LG==1?e.desc_en||e.desc:LG==2?e.desc_es||e.desc:LG>=3?e.desc_en||e.desc:e.desc);
-// textos fixos da página: guarda o original (português) e troca pelo do idioma
+// textos fixos da página: guarda o original (inglês) e troca pelo do idioma
 function i18n(){document.documentElement.lang=LG==6?'zh-CN':LANGS[LG];document.documentElement.style.setProperty('--inuse',JSON.stringify(' · '+t('in use')));  // texto do CSS (::after)
- const tw=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n;n=tw.nextNode();){if(n._pt==null){const k=n.nodeValue.trim();if(!I18N[k])continue;n._pt=n.nodeValue}const k=n._pt.trim();n.nodeValue=n._pt.replace(k,t(k))}
- document.querySelectorAll('[placeholder],[title]').forEach(e=>['placeholder','title'].forEach(a=>{if(!e.hasAttribute(a))return;if(e['_'+a]==null)e['_'+a]=e.getAttribute(a);e.setAttribute(a,t(e['_'+a]))}))}
-// Dicionário inglês/espanhol: fica no site (web/i18n.json publicado como panel/i18n-<versão>.json) e é
-// guardado no navegador na primeira vez; em português não precisa de nada. O build troca __I18V__ pelo
+ const tw=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);for(let n;n=tw.nextNode();){if(n._en==null){const k=n.nodeValue.trim();if(!I18N[k])continue;n._en=n.nodeValue}const k=n._en.trim();n.nodeValue=n._en.replace(k,t(k))}
+ document.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e=>['placeholder','title','aria-label'].forEach(a=>{if(!e.hasAttribute(a)||e['_'+a]==null&&!I18N[e.getAttribute(a)])return;if(e['_'+a]==null)e['_'+a]=e.getAttribute(a);e.setAttribute(a,t(e['_'+a]))}))}
+// Dicionário português/espanhol: fica no site (web/i18n.json publicado como panel/i18n-<versão>.json) e é
+// guardado no navegador na primeira vez; o inglês já está na página. O build troca __I18V__ pelo
 // código do dicionário; sem ele (painel de teste), vem de /i18n.json.
 const I18V='__I18V__',I18I='__I18I__';  // I18I: impressão digital (SRI) do dicionário publicado
 const I18XV=[null,null,null,'__I18DEV__','__I18RUV__','__I18FRV__','__I18ZHV__','__I18KOV__'],I18XI=[null,null,null,'__I18DEI__','__I18RUI__','__I18FRI__','__I18ZHI__','__I18KOI__'];
 const TZV='__TZV__',TZI='__TZI__';  // tabela de fusos publicada (panel/tz-<código>.json), idem
-let i18Fail=false;
-function loadI18n(){if(!LG)return;const warn=()=>{if(LG>=3&&!i18Fail){i18Fail=true;toast('Translation unavailable (needs internet)')}};const refresh=()=>{i18n();buildFaces();drawGame();if(st){$('curimg').dataset.k='';load(st)}};
- const get=(key,V,SRI,url,use,fail)=>{let c=null;try{c=JSON.parse(localStorage[key]||'null')}catch(e){}if(c&&c.v==V)return use(c);fetch(V[0]=='_'?'/'+url:SITE+'panel/'+url.replace('.json','-'+V+'.json'),V[0]=='_'?{}:{integrity:SRI}).then(r=>r.json()).then(d=>{use(d);try{localStorage[key]=JSON.stringify({...d,v:V})}catch(e){}}).catch(fail||(()=>{}))};
- if(I18N._v!=I18V)get('i18n',I18V,I18I,'i18n.json',d=>{Object.assign(I18N,d.dict,{_v:I18V});BUILTIN=d.builtin;[CATX[1],CATX[2]]=d.cat||[];refresh()},warn);
- if(LG>=3){const l=LG,V=I18XV[l];if(I18X[l]._v!=V)get('i18n_'+LANGS[l],V,I18XI[l],'i18n-'+LANGS[l]+'.json',d=>{Object.assign(I18X[l],d.dict,{_v:V});BUILTINX[l]=d.builtin;CATX[l]=d.cat;refresh()},warn)}}
+let i18Fail=-1;  // idioma já avisado
+// Sem internet: usa o dicionário guardado de uma versão anterior, se houver; senão avisa uma vez e fica em inglês.
+// Em inglês o arquivo base só traz os nomes da galeria: falha calada.
+function loadI18n(){const l=LG,warn=()=>{if(l!=1&&l==LG&&i18Fail!=l){i18Fail=l;toast('Translation unavailable (needs internet)')}},refresh=()=>{i18n();buildFaces();schips();drawGame();if(st){$('curimg').dataset.k='';load(st)}};
+ const get=(key,V,SRI,url,use)=>{let c=null;try{c=JSON.parse(localStorage[key]||'null')}catch(e){}if(c&&c.v==V)return use(c,V);
+  return fetch(V[0]=='_'?'/'+url:SITE+'panel/'+url.replace('.json','-'+V+'.json'),V[0]=='_'?{}:{integrity:SRI}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{use(d,V);try{localStorage[key]=JSON.stringify({...d,v:V})}catch(e){}},()=>c&&c.dict?use(c,'velho'):warn())};
+ if(I18N._v!=I18V)get('i18n2',I18V,I18I,'i18n.json',(d,v)=>{Object.assign(I18N,d.dict,{_v:v});BUILTIN=d.builtin;[CATX[1],CATX[2]]=d.cat||[];refresh()});
+ if(l>2){const V=I18XV[l];if(I18X[l]._v!=V)get('i18n2_'+LANGS[l],V,I18XI[l],'i18n-'+LANGS[l]+'.json',(d,v)=>{Object.assign(I18X[l],d.dict,{_v:v});BUILTINX[l]=d.builtin;CATX[l]=d.cat;refresh()})}}
+addEventListener('online',()=>{i18Fail=-1;loadI18n()});
 // chamado por load() antes de desenhar o estado: não chama load de novo
 // Idioma da tela por pacote (cfg.lang 6): o painel baixa do site o pacote do idioma (panel/lang-<código>-<versão>.pack,
 // com SRI), envia ao relógio (/api/lang) e liga o idioma 6; o painel usa o dicionário do mesmo idioma. Se o pacote do site mudar
@@ -550,7 +559,7 @@ function langPack(c,quiet){const k=LPK[c];if(!k)return;lpSent=1;const dev=k[0][0
  return fetch(dev?'/lang-'+c+'.pack':SITE+'panel/lang-'+c+'-'+k[0]+'.pack',dev?{}:{integrity:k[1]}).then(r=>{if(!r.ok)throw r.status;return r.blob()})
   .then(b=>{const fd=new FormData();fd.append('p',b,'lang.pack');return fetch('/api/lang',{method:'POST',body:fd})}).then(r=>{if(!r.ok)throw r.status;try{localStorage.lpc=c}catch(e){}return save({lang:6})})
   .then(()=>{if(!quiet)toast(t('Saved'))},()=>{toast(t('Could not install the language'));filled=false;if(st)load(st)})}
-function setLang(l){if(l==LG)return;LG=l;try{localStorage.lg=l;localStorage.lang=l>5?1:l}catch(e){}loadI18n();i18n();buildFaces();schips();drawGame();if($('upd').classList.contains('v')&&!updating)showUpdate();$('curimg').dataset.k='';if(curTab==2)files();if($('cat').children.length)catalog()}
+function setLang(l){if(l==LG)return;LG=l;i18Fail=-1;try{localStorage.lg=l;localStorage.lang=l>5?1:l}catch(e){}loadI18n();i18n();buildFaces();schips();drawGame();if($('upd').classList.contains('v')&&!updating)showUpdate();$('curimg').dataset.k='';if(curTab==2)files();if($('cat').children.length)catalog()}
 
 let FACES=[];  // vem do firmware (/api/faces): embutidos (faces_list.h) + pacotes instalados
 // catálogo da galeria online (faces/ do repositório); localStorage.catalog troca a origem (testes)
@@ -727,7 +736,7 @@ async function trocar(id,e){const velhos=instalados(grupo(id)).filter(f=>f.pkg!=
  return loadFaces()}
 async function apagar(lista){for(const f of lista){const r=await post('/api/facedelete',new URLSearchParams({pkg:f.pkg})),x=await r.text();if(x!='ok')throw x}}
 function botao(c,txt,cls,fn){const b=el('button',cls,t(txt));b.style.marginTop='8px';b.onclick=()=>busy(b,fn);c.appendChild(b);return b}
-function buildFaces(){FACES.forEach(f=>{const b=f.pkg==null&&LG&&(LG>=3?(BUILTINX[LG][f.t]||BUILTIN[f.t]&&BUILTIN[f.t][0]):BUILTIN[f.t]&&BUILTIN[f.t][LG-1]);f.n=b?b[0]:grupo(f.pkg)?nomeVar(f.pkg):catT(f.pkg,0)||f.n0;f.d=b?b[1]:catT(f.pkg,1)||f.d0});const g=$('faces'),d=$('dl'),a=$('apps');g.innerHTML='';d.innerHTML='';a.innerHTML='';const feitos=new Set();FACES.forEach(f=>{const gr=isApp(f)?grupo(f.pkg):'';if(gr){if(feitos.has(gr))return;feitos.add(gr)}
+function buildFaces(){FACES.forEach(f=>{const b=f.pkg==null&&LG&&((LG>2?BUILTINX[LG]:LG>1?BUILTIN:BEN)[f.t]||BEN[f.t]);f.n=b?b[0]:grupo(f.pkg)?nomeVar(f.pkg):catT(f.pkg,0)||f.n0;f.d=b?b[1]:catT(f.pkg,1)||f.d0});const g=$('faces'),d=$('dl'),a=$('apps');g.innerHTML='';d.innerHTML='';a.innerHTML='';const feitos=new Set();FACES.forEach(f=>{const gr=isApp(f)?grupo(f.pkg):'';if(gr){if(feitos.has(gr))return;feitos.add(gr)}
  const L=gr?instalados(gr):[f];if(gr)f=escolhe(L);
  const b=el('button','face'),s=el('div','scr skel');b.dataset.k=fkey(f);if(gr)b.dataset.ks=L.map(fkey).join(' ');b.dataset.f=ftok(f);if(f.pkg==null&&f.t!=null)setLq(s,f.t);s.appendChild(img(f));
  b.append(s,el('span',null,L.length>1?nomeApp(gr)+' ('+L.map(f=>nomeEstilo(f.pkg)).join(', ')+')':f.n));if(isApp(f)){const e=el('small','ast');e.dataset.x=L.map(f=>f.x).join(',');b.append(e)}b.onclick=()=>faceSheet(gr?escolhe(instalados(gr)):f);
@@ -895,7 +904,7 @@ function checkUpdate(){const get=f=>fetch(SITE+'firmware/'+f,{cache:'no-store'})
  Promise.all([get('latest.json'),st&&st.cfg.beta?get('beta.json'):null]).then(([a,b])=>{const l2=!!(st&&st.fs&&st.fs.l2);a=updL2(a,l2);b=updL2(b,l2);let u=a;if(b&&(!u||vnum(b.version)>vnum(u.version)))u=Object.assign({beta:1},b);
   if(updating||!u||!st||vnum(u.version)<=vnum(st.ver))return;UPD=u;let skip='';try{skip=localStorage.updSkip||''}catch(e){}if(skip==u.version)return;showUpdate()})}
 function showUpdate(){const u=UPD;if(!u)return;$('updt').textContent=t(u.beta?'Test version {0} available':'New version {0} available',u.version);const n=$('updn');n.innerHTML='';
- ((u.notes||{})[LANGS[LG]]||(LG>=3&&(u.notes||{}).en)||(u.notes||{}).pt||[]).forEach(x=>n.appendChild(el('li',null,x)));$('upd').classList.add('v')}
+ ((u.notes||{})[LANGS[LG]]||(u.notes||{}).en||(u.notes||{}).pt||[]).forEach(x=>n.appendChild(el('li',null,x)));$('upd').classList.add('v')}
 function skipUpdate(){try{localStorage.updSkip=UPD.version}catch(e){}$('upd').classList.remove('v')}
 // u.layout "4m2m": a versão reorganiza a memória de arquivos (o programa ganha espaço, o LittleFS muda de lugar e é formatado no primeiro início).
 // Relógios que ainda não informam fs.l2 estão no layout antigo: salva o backup completo ANTES e só então atualiza.
@@ -1170,7 +1179,7 @@ function load(s,o){if(!s.cfg){if(st&&s.cv!=null&&s.cv===st.cv)s.cfg=st.cfg;else 
  $('fsinfo').textContent=s.fs.ok?t('{0} used of {1}',kb(s.fs.used),kb(s.fs.total)):t('File storage unavailable');
  $('fsbar').style.width=(s.fs.total?s.fs.used/s.fs.total*100:0)+'%';$('fmt').hidden=!!s.fs.ok;$('mig').classList.toggle('v',!!s.fs.mig);
  document.querySelectorAll('#grid div').forEach(e=>e.classList.toggle('on',e.dataset.n==s.showing));
- sessionRender(s);if(!filled){filled=true;document.querySelectorAll('[data-k]').forEach(e=>{if(document.activeElement===e)return;const v=s.cfg[e.dataset.k];if(v===undefined)return;if(e.type=='checkbox')e.checked=!!v!=e.hasAttribute('data-neg');else e.value=v});if(s.cfg.lang==6)document.querySelector('[data-k=lang]').value=panelLg(s)==1?'1':'6:'+lpCode(s);actUi(s.cfg.act);rngUi();nbriInfo();aclkInfo()}
+ sessionRender(s);if(!filled){filled=true;document.querySelectorAll('[data-k]').forEach(e=>{if(document.activeElement===e&&e.dataset.k!='lang')return;const v=s.cfg[e.dataset.k];if(v===undefined)return;if(e.type=='checkbox')e.checked=!!v!=e.hasAttribute('data-neg');else e.value=v});if(s.cfg.lang==6)document.querySelector('[data-k=lang]').value=panelLg(s)==1?'1':'6:'+lpCode(s);actUi(s.cfg.act);rngUi();nbriInfo();aclkInfo()}
  draw()}
 // anel do painel sendo desenhado em ms; com wait, só termina com o aviso do relógio (ou em 4 s, se ele não vier)
 function ringDraw(ms,rem,wait){holding=true;holdRem=rem;const r=document.querySelector('.ring');r.style.setProperty('--pd',ms+'ms');

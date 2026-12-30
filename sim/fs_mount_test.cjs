@@ -57,7 +57,7 @@ function fn(sig) {
 {
   if (!fn('bool fsKeep(const String &p) {').includes('F("/.l2")') && !fn('bool fsKeep(const String &p) {').includes('p == "/.l2"')) throw Error('fsKeep deve proteger o /.l2');
   const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
-  const m = html.match(/\['Histórico e ajustes',p=>\[([^\]]*)\]/);
+  const m = html.match(/\['History and settings',p=>\[([^\]]*)\]/);
   if (!m || !m[1].includes("'/.l2'")) throw Error('painel: o /.l2 deve ficar em Historico e ajustes');
 }
 

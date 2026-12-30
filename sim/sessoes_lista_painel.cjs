@@ -13,7 +13,7 @@ const mins = new Function('return ' + fn('sessionMinutes'))();
 assert.strictEqual(mins({ work: 50, short: 10, long: 25, every: 3, cycles: 3 }), 195);
 assert.strictEqual(mins({ work: 25, short: 5, long: 20, every: 2, cycles: 2 }), 75);
 assert.strictEqual(mins({ work: 25, short: 5, long: 20, every: 2, cycles: 0 }), 0);
-assert(fn('sessionRender').includes("x.cycles?sessionDuration(sessionMinutes(x)):t('sem fim')"), 'chip sem fim não pode mostrar total falso');
+assert(fn('sessionRender').includes("x.cycles?sessionDuration(sessionMinutes(x)):t('no limit')"), 'chip sem fim não pode mostrar total falso');
 
 // Executa o carregamento real com uma árvore DOM mínima.
 const consts = line('const DEEP_FOCUS=') + '\n' + fn('sessionMinutes') + '\n' + fn('sessionDuration');
@@ -67,12 +67,12 @@ const make = resposta => {
   // atributo onclick="..." montado como texto com dados; "x.onclick=()=>" (propriedade com closure) é o jeito certo
   assert(!/onclick\s*=\s*["'`][^"'`]*(?:name|work|short|long|every|cycles)/i.test(xss2), 'sessões não podem montar onclick com dados');
 
-  const chaves = ['Sessões', 'Editar sessões', 'Não foi possível ler as sessões do relógio.', 'sem fim', 'Focos de {0} min, sem fim',
-    'Lista de sessões inválida', 'Limite de 8 sessões', 'Use de 1 a 24 caracteres, sem espaços nas pontas',
-    'Os nomes não podem se repetir', 'Número fora da faixa', 'A lista passa de 1024 bytes', 'Adicionar', 'Salvar', 'Sessões salvas'];
+  const chaves = ['Focus plans', 'Edit focus plans', 'Could not read the focus plans from the clock.', 'no limit', '{0}-min focus sessions, no limit',
+    'Invalid focus plan list', 'Limit of 8 focus plans', 'Use 1 to 24 characters, with no spaces at the ends',
+    'Names cannot be repeated', 'Number out of range', 'The list exceeds 1024 bytes', 'Add', 'Save', 'Focus plans saved'];
   for (const k of chaves) assert(dict[k] && dict[k].length == 2 && dict[k].every(Boolean), 'sem pt/en/es: ' + k);
-  assert.deepStrictEqual(dict['Sessões'], ['Focus plans', 'Sesiones']);
-  assert.deepStrictEqual(dict['Editar sessões'], ['Edit focus plans', 'Editar sesiones']);
+  assert.deepStrictEqual(dict['Focus plans'], ['Sessões', 'Sesiones']);
+  assert.deepStrictEqual(dict['Edit focus plans'], ['Editar sessões', 'Editar sesiones']);
 
   // Não há shim completo do LittleFS/ESP8266WebServer para executar estas rotas; cobre a ligação do handler real.
   const get = portal.slice(portal.indexOf('server.on(F("/api/sessoes"), HTTP_GET'), portal.indexOf('server.on(F("/api/sessoes"), HTTP_POST'));

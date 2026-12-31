@@ -133,6 +133,8 @@ Keep `--no-deps`: the ST7789 library declares Adafruit GFX without a version, an
 
 The time zone table (`web/tz.json`, IANA name → POSIX rule) is generated from the system tzdata by `web/tzgen.sh` and published like the dictionary.
 
+Turkish (Türkçe, beta) uses `web/i18n-tr.json` for the panel and a downloadable screen pack in `scripts/idiomas/pacotes/tr.json`. The panel uses Turkish letters. The screen uses ASCII equivalents because LNG1 does not support two-byte UTF-8 glyphs. Run `node scripts/idioma-pacote.cjs tr --check` to validate the pack.
+
 The panel's English and Spanish texts live in `web/i18n.json`, not in flash: `web/build.js` writes `web/out/i18n-<code>.json`, which is published in the website's `panel/` folder; the panel downloads it once and keeps it in the browser. German, Russian and French have their own panel files (`web/i18n-de.json`, `web/i18n-ru.json`, `web/i18n-fr.json` -> `panel/i18n-de-<code>.json`, `panel/i18n-ru-<code>.json`, `panel/i18n-fr-<code>.json`), downloaded with an SRI check only when that language is chosen; a missing panel text falls back to English. These files are separate from the clock-screen translations: `scripts/idiomas/tr-*.json` generates `smalltv-pomodoro/lang_tr.h` in PROGMEM with `node scripts/idiomas-gerar.cjs`; an untranslated screen text also falls back to English.
 
 `compilar.sh` builds without newlib's decimal number printf/scanf (`--build-property build.float=`, ~7 KB): the firmware never uses `%f` or parses decimals with it, and `sim/build.sh` rejects code that does.

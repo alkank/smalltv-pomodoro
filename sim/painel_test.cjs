@@ -40,18 +40,23 @@ const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
   const francês = JSON.stringify(fr);
   assert(francês.includes('é') && francês.includes('è'), 'francês precisa conter é e è');
   assert(!/[<>`]|javascript:|\$\{/i.test(francês.replace(/<-0[34]>[34]/g, '')), 'francês sem HTML nem script');
-  // t() com os idiomas extras: o do idioma, senão inglês, senão o português; {n} trocado
-  const ti = html.indexOf('const t=(s,...a)=>'), tl = html.slice(ti, html.indexOf('\n', ti));
-  const mk = (LG, I18N, I18X) => new Function('LG', 'I18N', 'I18X', tl + '; return t')(LG, I18N, I18X);
-  const B = { 'Olá {0}': ['Hello {0}', 'Hola {0}'], Só: ['Only', 'Solo'] };
-  assert.strictEqual(mk(3, B, [0, 0, 0, { 'Olá {0}': 'Hallo {0}' }, {}])('Olá {0}', 'Ana'), 'Hallo Ana');
-  assert.strictEqual(mk(3, B, [0, 0, 0, { 'Olá {0}': 'Hallo {0}' }, {}])('Só'), 'Only');          // sem alemão: inglês
-  assert.strictEqual(mk(4, B, [0, 0, 0, {}, {}])('Olá {0}', 'Ana'), 'Hello Ana');                    // sem dicionário russo: inglês
-  assert.strictEqual(mk(4, {}, [0, 0, 0, {}, {}])('Olá {0}', 'Ana'), 'Olá Ana');                    // sem nenhum dicionário: português
-  assert.strictEqual(mk(2, B, [0, 0, 0, {}, {}])('Só'), 'Solo');
+  // t(): inglês é a própria chave; pt/es do arquivo base; os extras caem em inglês; respostas do firmware (pt) também
+  const linha = p => { const i = html.indexOf(p); assert(i >= 0, p); return html.slice(i, html.indexOf('\n', i)); };
+  const mk = (LG, I18N, I18X) => new Function('LG', 'I18N', 'I18X', linha('const FWT=') + linha('const tr=') + '; return t')(LG, I18N, I18X);
+  const B = { 'Hello {0}': ['Olá {0}', 'Hola {0}'], Only: ['Só', 'Solo'], 'Storage full': ['Memoria cheia', 'Memoria llena'] }, X = o => [0, 0, 0, o, {}];
+  assert.strictEqual(mk(1, {}, X({}))('Hello {0}', 'Ana'), 'Hello Ana');
+  assert.strictEqual(mk(0, B, X({}))('Hello {0}', 'Ana'), 'Olá Ana');
+  assert.strictEqual(mk(2, B, X({}))('Only'), 'Solo');
+  assert.strictEqual(mk(3, B, X({ 'Hello {0}': 'Hallo {0}' }))('Hello {0}', 'Ana'), 'Hallo Ana');
+  for (const l of [0, 2, 3, 4]) assert.strictEqual(mk(l, {}, X({}))('Hello {0}', 'Ana'), 'Hello Ana');  // sem dicionário: inglês
+  const fw = mk(1, {}, X({}));
+  const fwt = new Function(linha('const FWT=') + 'return FWT')();
+  for (const k in fwt) { assert(base.dict[fwt[k]] && base.dict[fwt[k]][0] == k, 'resposta do firmware fora do dicionário: ' + k); assert.strictEqual(fw(k), fwt[k]); assert.strictEqual(mk(0, {}, X({}))(k), k); }
+  assert.strictEqual(mk(2, B, X({}))('Memoria cheia'), 'Memoria llena');
+  assert.strictEqual(new Function(linha('const BEN=') + 'return BEN')().length, base.builtin.length, 'nomes em inglês dos mostradores nativos');
   // share e editor só têm pt/en/es: o painel limita o idioma que passa para eles
   assert(html.includes('shareCard({spr,SPR,t,LG:LG<3?LG:1,') && html.includes("lang:LG<3?LANGS[LG]:'en'"), 'share/editor precisam de LG limitado a pt/en/es');
-  console.log('painel: dicionários alemão, russo, francês, chinês e coreano e cartões da galeria completos, com parâmetros e mostradores válidos; t() cai em inglês');
+  console.log('painel: dicionários alemão, russo, francês, chinês e coreano e cartões da galeria completos, com parâmetros e mostradores válidos; t() cai em inglês, com e sem dicionário');
 }
 
 // Cidade do clima: translitera nomes para o formato ASCII do firmware e nunca grava nome vazio.
@@ -90,9 +95,9 @@ const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
   assert.strictEqual(memCalc({ diag: { frag: 12 }, fs: { used: 1, total: 2 } }), null, 'firmware antigo esconde a barra de flash sem produzir NaN');
   assert(html.includes('[rf,u,h].forEach') && !html.includes("spk').lastChild"), 'a barra de RAM foi movida, não duplicada');
   const dict = JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n.json'), 'utf8')).dict;
-  for (const k of ['Memória', 'Flash', 'RAM', 'Programa: o espaço que o firmware do relógio ocupa. Livre para atualizar: a área disponível para receber uma versão nova. Arquivos: fotos, GIFs e mostradores. Sistema e reserva: dados internos e espaço protegido do aparelho.',
-    'RAM fixa: o que o sistema reserva sempre. Em uso: memória temporária ocupada agora. Heap livre: o que ainda pode ser usado; o maior bloco mostra o tamanho que cabe de uma vez.', 'programa', 'livre para atualizar', 'arquivos', 'sistema e reserva', 'ainda cabe de programa', 'layout 4M2M', 'layout antigo 4M3M', 'RAM fixa', 'heap livre', 'maior bloco', 'fragmentação', 'menor livre desde que ligou', 'menor maior bloco desde que ligou'])
-    assert(dict[k] && dict[k].length == 2 && dict[k].every(x => x), 'sem tradução en/es: ' + k);
+  for (const k of ['Memory', 'Flash', 'RAM', 'Program: the space used by the clock firmware. Free for update: the area available for a new version. Files: photos, GIFs and faces. System and reserve: internal data and protected device space.',
+    'Fixed RAM: what the system always reserves. In use: temporary memory occupied now. Free heap: what can still be used; the largest block shows what fits at once.', 'program', 'free for update', 'files', 'system and reserve', 'program room', '4M2M layout', 'old 4M3M layout', 'fixed RAM', 'free heap', 'largest block', 'fragmentation', 'lowest free since startup', 'smallest largest block since startup'])
+    assert(dict[k] && dict[k].length == 2 && dict[k].every(x => x), 'sem tradução pt/es: ' + k);
   console.log('painel: card Memória fecha a flash, limita a reserva, mostra o teto e aceita firmware antigo');
 }
 // Ajustes > Wi-Fi: digitar o nome de uma rede oculta mostra a senha e o Conectar, mesmo com o bloco já logo abaixo do campo
@@ -113,22 +118,22 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
 (async () => {
   const ran = [];
   const R = await runSteps([
-    ['Mostradores', async () => ran.push('m')],
-    ['Ajustes', async () => ran.push('a')],
-    ['Histórico', async () => { ran.push('h'); throw 'Backup invalido'; }],
-    ['Avisos', async () => { ran.push('v'); throw new Error('falhou'); }],
-    ['Fotos e GIFs', async () => ran.push('f')]]);
+    ['Faces', async () => ran.push('m')],
+    ['Settings', async () => ran.push('a')],
+    ['History', async () => { ran.push('h'); throw 'Backup invalido'; }],
+    ['Notifications', async () => { ran.push('v'); throw new Error('falhou'); }],
+    ['Photos and GIFs', async () => ran.push('f')]]);
   assert.deepStrictEqual(ran, ['m', 'a', 'h', 'v', 'f']);   // a falha do histórico não impediu as fotos
-  assert.deepStrictEqual(R.ok, ['Mostradores', 'Ajustes', 'Fotos e GIFs']);
-  assert.deepStrictEqual(R.bad, [['Histórico', 'Backup invalido'], ['Avisos', 'falhou']]);
+  assert.deepStrictEqual(R.ok, ['Faces', 'Settings', 'Photos and GIFs']);
+  assert.deepStrictEqual(R.bad, [['History', 'Backup invalido'], ['Notifications', 'falhou']]);
   assert.deepStrictEqual((await runSteps([])).bad, []);
   // o handler usa as cinco etapas, o cartão de migração depende só das fotos e os textos estão traduzidos
   const h = html.slice(html.indexOf("$('rbk').onchange"), html.indexOf('// ---------- avisos de fim de fase'));
-  for (const n of ['Mostradores', 'Ajustes', 'Histórico', 'Avisos', 'Fotos e GIFs']) assert(h.includes(`['${n}',`), n);
-  assert(h.includes("if(!R.bad.some(x=>x[0]=='Fotos e GIFs')&&st&&st.fs&&st.fs.mig)migDone()"));
+  for (const n of ['Faces', 'Settings', 'History', 'Notifications', 'Photos and GIFs']) assert(h.includes(`['${n}',`), n);
+  assert(h.includes("if(!R.bad.some(x=>x[0]=='Photos and GIFs')&&st&&st.fs&&st.fs.mig)migDone()"));
   const dict = JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n.json'), 'utf8')).dict;
-  const keys = ['Mostradores', 'Ajustes', 'Histórico', 'Avisos', 'Fotos e GIFs', 'Backup restaurado com falhas.', 'Entrou: {0}', 'Falhou:',
-    '{0} mostrador(es) não estão na galeria e precisam ser instalados de novo pelo arquivo', '{0} foto(s)/GIF(s) não couberam e ficaram de fora'];
+  const keys = ['Faces', 'Settings', 'History', 'Notifications', 'Photos and GIFs', 'Backup restored with failures.', 'Restored: {0}', 'Failed:',
+    '{0} face(s) are not in the gallery and must be installed again from the file', '{0} photo(s)/GIF(s) did not fit and were left out'];
   for (const k of keys) assert(dict[k] && dict[k].length == 2 && dict[k].every(x => x), 'sem tradução: ' + k);
   console.log('painel: restaurar backup segue após falha de uma etapa e resume o que entrou e o que falhou');
 })();
@@ -147,8 +152,8 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   assert.strictEqual(mtok(undefined), '');   // pacote fora do catálogo: sem estilo nem animação
   assert(html.includes("e.anim?1:0"), 'setMeta deve guardar se o pacote do catálogo é animado');
   const dict = JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n.json'), 'utf8')).dict;
-  for (const k of ['Todos', 'Nativos', 'Baixados', 'Animados', 'Digital', 'Pixel art', 'Analógico', 'Retrô', 'Esportivo', 'Nenhum mostrador neste filtro.',
-    'Nenhum mostrador neste filtro ainda. Abra a galeria online logo abaixo para ver mais.'])
+  for (const k of ['All', 'Built-in', 'Downloaded', 'Animated', 'Digital', 'Pixel art', 'Analog', 'Retro', 'Sporty', 'No faces in this filter.',
+    'No faces in this filter yet. Open the online gallery just below to see more.'])
     assert(dict[k] && dict[k].length == 2 && dict[k].every(x => x), 'sem tradução: ' + k);
   console.log('painel: filtro dos mostradores com estilos para os ' + ids.length + ' nativos, só o Flip animado e textos traduzidos');
 }
@@ -180,7 +185,7 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   const big = Array.from({ length: 30 }, (_, i) => 'p:pacote-numero-' + String(i).padStart(2, '0'));
   assert(rotMerge([], big, big).join(',').length > ROTMAX);   // 13 nativos + 41 pacotes podem passar do teto
   // salvar: um POST só (rotPost), inclusive se só os tempos mudaram
-  assert(ed.includes("ls==rotKeys().join(',')&&tt==old") && ed.includes("rotPost(ls,tt,'Rodízio salvo')") && (ed.match(/rotPost\(/g) || []).length == 1);
+  assert(ed.includes("ls==rotKeys().join(',')&&tt==old") && ed.includes("rotPost(ls,tt,'Rotation saved')") && (ed.match(/rotPost\(/g) || []).length == 1);
   assert(line('function rotPost(').includes('save({rot:l,rott:tt})') && line('function rotPost(').includes('s.cfg.rott!=tt'), 'rotPost grava e confere rodízio e tempos juntos');
   // tirar todos: cancelar não grava; confirmar grava a lista vazia uma vez; rodízio vazio nem pergunta
   const mk = (keys, ok) => { const calls = [], asked = [];
@@ -188,14 +193,14 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
     f(); return { calls, asked }; };
   assert.deepStrictEqual(mk(['t:1', 't:2'], false).calls, []);
   const yes = mk(['t:1', 't:2', 'p:koi'], true);
-  assert.deepStrictEqual(yes.calls, [['', '', 'Rodízio vazio']]);
-  assert(yes.asked[0].includes('3 mostradores'));
+  assert.deepStrictEqual(yes.calls, [['', '', 'Rotation cleared']]);
+  assert(yes.asked[0].includes('3 faces'));
   assert.deepStrictEqual(mk([], true), { calls: [], asked: [] });
   const dict = JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n.json'), 'utf8')).dict;
-  for (const k of ['Editar rodízio', 'Tirar todos do rodízio', 'Os novos entram no fim, na ordem do toque.', 'Padrão', '30 s', '1 min', '5 min', '15 min',
-    'Escolha o intervalo em "Trocar de mostrador": sem ele o rodízio fica parado e os tempos não valem.',
-    'Não cabe mais no relógio', 'Rodízio salvo', 'Rodízio salvo. Escolha o intervalo em "Trocar de mostrador".',
-    'O relógio não guardou. Tente de novo.', 'Tirar os {0} mostradores do rodízio? O relógio fica no atual.', 'Rodízio vazio', 'Cancelar', 'Salvar'])
+  for (const k of ['Edit rotation', 'Remove all from rotation', 'New ones go at the end, in the order tapped.', 'Default', '30 s', '1 min', '5 min', '15 min',
+    'Choose an interval under "Rotate faces": without it, rotation stays stopped and per-face times do not apply.',
+    'No more room on the clock', 'Rotation saved', 'Rotation saved. Choose the interval in "Rotate faces".',
+    'The clock did not save it. Try again.', 'Remove the {0} faces from the rotation? The clock keeps the current one.', 'Rotation cleared', 'Cancel', 'Save'])
     assert(dict[k] && dict[k].length == 2 && dict[k].every(x => x), 'sem tradução: ' + k);
   console.log('painel: rodízio em lote mantém a ordem, não duplica, preserva pacote sem cartão, respeita o teto de ' + ROTMAX + ' e confirma antes de esvaziar');
 }
@@ -219,7 +224,7 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   const src = fs.readFileSync(path.join(__dirname, '../web/editor.js'), 'utf8'), w = {};
   new Function('window', src)(w);
   const E = w.faceEditor;
-  assert(html.includes('onclick="editor()">Criar mostrador</button>'), 'botão do editor em "Mais mostradores"');
+  assert(html.includes('onclick="editor()">Create a face</button>'), 'botão do editor em "More faces"');
   const ld = html.slice(html.indexOf('async function editor('), html.indexOf('function closeSheet('));
   assert(ld.includes("s.src=SITE+'panel/editor-'+EDV+'.js';s.integrity=EDI;s.crossOrigin='anonymous'"), 'editor vem do site com SRI');
   assert(ld.includes("s.src='/editor.js'") && ld.includes('edJs=null'), 'painel de teste e nova tentativa sem internet');
@@ -230,7 +235,7 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   for (const m of src.matchAll(/\b(?:sel|inp)\('([^']+)'/g)) keys.add(m[1]);
   for (const m of src.matchAll(/\['([^']+)', '(?:#|accent)/g)) keys.add(m[1]);   // cores
   for (const m of src.matchAll(/\['(?:bebas|pixel)', '([A-Z][^']+)'\]/g)) keys.add(m[1]);   // nomes das fontes
-  keys.add('Abrindo o editor...');
+  keys.add('Opening the editor...');
   const dict = JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n.json'), 'utf8')).dict;
   for (const k of keys) assert(dict[k] && dict[k].length == 2 && dict[k].every(x => x), 'sem tradução: ' + k);
   assert(keys.size >= 30, 'textos do editor: ' + keys.size);
@@ -262,11 +267,11 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   assert(!html.slice(t3, t4).includes('id="hakey"'), 'o cartão do Home Assistant saiu de Ajustes');
   assert(html.includes("$('pkf').onchange=$('apf').onchange="), 'um envio só para mostrador e miniapp');
   assert(html.includes("if(i==4)appsLoad()"), 'a aba carrega o estado ao abrir');
-  assert(html.includes("isApp(f)?[el('em','sel',t('miniapp'))]:[]"), 'selo de miniapp no Editar rodízio');
+  assert(html.includes("isApp(f)?[el('em','sel',t('mini app'))]:[]"), 'selo de miniapp no Editar rodízio');
   const dict = JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n.json'), 'utf8')).dict;
-  for (const k of ['Miniapps', 'miniapp', 'recebendo dados', 'sem dados agora', 'Instalar miniapp de um arquivo',
-    'Nenhum miniapp instalado. Um miniapp mostra no relógio dados da casa que o Home Assistant manda, como a lavadora, as luzes ou as tomadas.',
-    'Escolha o .json do miniapp. Toque num miniapp para usar agora ou pôr no rodízio, que é o mesmo dos mostradores.'])
+  for (const k of ['Mini apps', 'mini app', 'receiving data', 'no data now', 'Install a mini app from a file',
+    'No mini apps installed. A mini app shows home data sent by Home Assistant on the clock, such as the washing machine, the lights or the plugs.',
+    'Choose the mini app\'s .json. Tap a mini app to use it now or add it to the rotation, which is the same as the clock faces\'.'])
     assert(dict[k] && dict[k].length == 2 && dict[k].every(x => x), 'sem tradução: ' + k);
   // mesma estrutura da aba Relógio: coluna com o cartão de cima (.side) e o Home Assistant/rodízio (.side2), e o corpo
   // com filtros, instalados, exemplos (instalação com um toque) e "Mais miniapps"
@@ -283,9 +288,9 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   for (const e of loja) for (const k of ['id', 'name', 'file', 'preview', 'fw', 'fields', 'doc']) assert(e[k], 'loja: ' + e.id + ' sem ' + k);
   for (const e of loja.filter(e => e.group === 'ia')) assert(e.credit && /MIT/.test(e.credit) && /marca/.test(e.credit), 'loja: ' + e.id + ' sem crédito MIT e aviso de marca');
   const extra = ['de', 'ru', 'fr', 'zh', 'ko'].map(l => JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n-' + l + '.json'), 'utf8')).dict);
-  for (const k of ['Miniapp na tela', 'Último miniapp na tela', 'Fora da tela agora', 'Nenhum miniapp ainda', 'Instale um dos exemplos com um toque.', 'Rodízio', 'Instalados',
-    'Loja de miniapps', 'Como configurar no PC', 'Mais miniapps', 'Com dados', 'Sem dados', 'Nenhum miniapp neste filtro.', 'Para criar o seu:', 'guia de design dos miniapps', 'receitas dos exemplos',
-    'Miniapps no rodízio: {0}. O rodízio é o mesmo dos mostradores.', 'Nenhum miniapp no rodízio. Toque num miniapp e escolha "Incluir no rodízio".'])
+  for (const k of ['Mini app on screen', 'Last mini app on screen', 'Not on screen now', 'No mini apps yet', 'Install one of the examples with one tap.', 'Rotation', 'Installed',
+    'Mini apps store', 'How to set up on PC', 'More mini apps', 'With data', 'No data', 'No mini apps in this filter.', 'To make your own:', 'mini app design guide', 'example recipes',
+    'Mini apps in the rotation: {0}. The rotation is shared with the faces.', 'No mini apps in the rotation. Tap a mini app and choose "Add to rotation".'])
     assert(dict[k] && dict[k].length == 2 && dict[k].every(x => x) && extra.every(d => d[k]), 'sem tradução em todos os idiomas: ' + k);
   console.log('painel: página Miniapps abaixo de Relógio, com o cartão do Home Assistant; Relógio sem miniapps; rodízio com selo');
 }
@@ -366,14 +371,14 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   r = await flow([g(240, 240)]);
   assert.strictEqual(r.sent.length, 1); assert.strictEqual(r.asked.length, 0);                                       // cabe: envia direto
   r = await flow([g(240, 240, 'a.gif', 40000)], { free: 30000, ok: false });
-  assert.strictEqual(r.sent.length, 0); assert(r.asked[0].includes('Enviar mesmo assim'));                           // sem espaço: pergunta
+  assert.strictEqual(r.sent.length, 0); assert(r.asked[0].includes('Upload anyway'));                           // sem espaço: pergunta
   r = await flow([g(240, 240, 'a.gif', 5000), g(240, 240, 'b.gif', 5000)], { free: 16384 + 8192 + 4096, ok: false });
   assert.strictEqual(r.sent.length, 1); assert.strictEqual(r.asked.length, 1);                                       // o 1º cabe, o 2º já não (espaço descontado)
   const dict = JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n.json'), 'utf8')).dict;
-  for (const k of ['GIF de {0}×{1}: o relógio recusa acima de 480×480. Reduza o GIF antes de enviar.',
-    'GIF de {0}×{1}: o relógio mostra só o canto superior esquerdo de 240×240. Enviar mesmo assim?', 'Só {0} livres e {1} necessários. Enviar mesmo assim?'])
+  for (const k of ['GIF of {0}×{1}: the clock refuses anything above 480×480. Shrink the GIF before uploading.',
+    'GIF of {0}×{1}: the clock shows only the top-left 240×240 corner. Upload anyway?', 'Only {0} free and {1} needed. Upload anyway?'])
     assert(dict[k] && dict[k].length == 2 && dict[k].every(x => x), 'sem tradução: ' + k);
-  const note = [...html.matchAll(/<small>(Fotos são recortadas[^<]*)<\/small>/g)][0][1];
+  const note = [...html.matchAll(/<small>(Photos are cropped[^<]*)<\/small>/g)][0][1];
   assert(dict[note] && dict[note].every(x => x), 'a nota do álbum precisa de tradução');
   console.log('painel: avisa GIF acima de 240×240 (cortado) e de 480×480 (recusado), confere o espaço livre e reduz fotos com suavização alta');
 })();
@@ -441,8 +446,8 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   const mkLg = lpc => new Function('LANGS', 'LPK', 'localStorage', linha('function lpCode(') + ';' + linha('function panelLg(') + ';return panelLg')(['pt','en','es','de','ru','fr','zh','ko'], { zh: 1, ko: 1 }, { lpc });
   assert.deepStrictEqual([mkLg()({ cfg: { lang: 6, lp: { c: 'zh' } } }), mkLg('zh')({ cfg: { lang: 6, lp: { c: 'ko' } } }), mkLg('ko')({ cfg: { lang: 6 } }), mkLg()({ cfg: { lang: 6 } }), mkLg('ko')({ cfg: { lang: 4 } }), mkLg()({ cfg: { lang: 0 } })], [6, 7, 7, 1, 4, 0]);
   const dict = JSON.parse(fs.readFileSync(path.join(__dirname, '../web/i18n.json'), 'utf8')).dict;
-  assert.deepStrictEqual(dict['Lê'], ['Reads', 'Lee']);
-  console.log('painel: miniapp reserva capa no site antes do catálogo, mostrador comum não; tira some no erro e "Lê" está traduzido');
+  assert.deepStrictEqual(dict['Reads'], ['Lê', 'Lee']);
+  console.log('painel: miniapp reserva capa no site antes do catálogo, mostrador comum não; tira some no erro e "Reads" está traduzido');
 }
 
 // Mostradores: /api/faces cortado no meio (Wi-Fi fraco, relógio ocupado) não deixa Relógio e Miniapps vazios.
@@ -583,13 +588,13 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   assert.deepStrictEqual(r.arq.faces, ['meu'], 'a lista de mostradores vem do relógio, não da tela');
   assert.deepStrictEqual(r.arq.media, [{ n: '/image/a.jpg', d: 'AQID' }]);
   assert.strictEqual(r.arq.sessoes, 'a'); assert(!('lock' in r.arq.cfg));
-  for (const [u, nome] of [['/api/stats', 'Histórico'], ['/api/sessoes', 'Sessões'], ['/api/hooks', 'Avisos'], ['/api/faces', 'Mostradores'], ['/api/files', 'Fotos e GIFs'], ['/fs?f=%2Fimage%2Fa.jpg', 'Fotos e GIFs (a.jpg)']])
+  for (const [u, nome] of [['/api/stats', 'History'], ['/api/sessoes', 'Focus plans'], ['/api/hooks', 'Notifications'], ['/api/faces', 'Faces'], ['/api/files', 'Photos and GIFs'], ['/fs?f=%2Fimage%2Fa.jpg', 'Photos and GIFs (a.jpg)']])
     for (const falha of [500, 'rede']) {
       r = await roda({ [u]: falha });
       assert.strictEqual(r.ok, false, `${u} (${falha}) não pode passar por backup completo`);
-      assert(r.arq && r.avisos.length == 1 && r.avisos[0].includes('Faltou: ' + nome + '.'), `${u}: o aviso diz o que faltou`);
+      assert(r.arq && r.avisos.length == 1 && r.avisos[0].includes('Missing: ' + nome + '.'), `${u}: o aviso diz o que faltou`);
       assert.strictEqual(r.pedidos[u], 3, `${u}: três tentativas`);
-      assert(!r.toasts.some(x => x.startsWith('Backup salvo')), `${u}: sem mensagem de sucesso`);
+      assert(!r.toasts.some(x => x.startsWith('Backup saved')), `${u}: sem mensagem de sucesso`);
     }
   r = await roda({ '/fs?f=%2Fimage%2Fa.jpg': new Uint8Array([1]).buffer });
   assert.strictEqual(r.ok, false, 'foto cortada no meio não conta como salva'); assert.deepStrictEqual(r.arq.media, []);
@@ -598,7 +603,7 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
     for (const x of files) muda['/fs?f=' + encodeURIComponent(x.n)] = 'rede';
     r = await roda(muda);
     assert.strictEqual(r.ok, false); assert.strictEqual(Object.keys(r.pedidos).filter(u => u.startsWith('/fs')).length, 3);
-    assert(r.avisos[0].includes('Fotos e GIFs (0.jpg, 1.jpg, 2.jpg, +6)'), r.avisos[0]);
+    assert(r.avisos[0].includes('Photos and GIFs (0.jpg, 1.jpg, 2.jpg, +6)'), r.avisos[0]);
   }
   r = await roda({ '/api/hooks': n => n < 3 ? 'rede' : { start: 'x' } });
   assert.strictEqual(r.ok, true, 'uma falha passageira é repetida');
@@ -628,14 +633,14 @@ const i = html.indexOf('async function runSteps('), runSteps = new Function('ret
   };
   let r = await instalar(['gato', 'musica-mini']);
   assert.deepStrictEqual(r.pedidos, ['gato', 'musica-mini']);
-  assert.strictEqual(r.fim, 'Backup restaurado');
+  assert.strictEqual(r.fim, 'Backup restored');
   r = await instalar(['gato', 'musica-mini'], 'galeria');   // sem a galeria, a loja continua valendo
   assert.deepStrictEqual(r.pedidos, ['musica-mini']);
-  assert(r.fim.includes('1 mostrador(es)'), r.fim);
+  assert(r.fim.includes('1 face(s)'), r.fim);
   r = await instalar(['musica-mini'], 'L/musica-mini.json');   // 404 no arquivo: não instala a página de erro
   assert.deepStrictEqual(r.pedidos, []);
-  assert(r.fim.includes('1 mostrador(es)'), r.fim);
+  assert(r.fim.includes('1 face(s)'), r.fim);
   r = await instalar(['feito-por-mim']);
-  assert(r.fim.includes('1 mostrador(es)'), r.fim);
+  assert(r.fim.includes('1 face(s)'), r.fim);
   console.log('painel: restaurar backup busca o que falta na galeria e na loja de miniapps');
 })().catch(e => { console.error(e); process.exit(1); });

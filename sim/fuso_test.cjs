@@ -124,8 +124,8 @@ const painel = new Function(html.slice(html.indexOf('const tzDiff='), html.index
   const sec = html.slice(html.indexOf('// ---------- fuso: regra POSIX'), html.indexOf('// ---------- diagnóstico'));
   const chaves = [...sec.matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)].map(m => m[1]);
   assert(chaves.length >= 10, 'achou os textos do trecho');
-  for (const k of [...chaves, 'Fuso horário', 'Avançado: regra POSIX do fuso', 'Fuso (POSIX TZ)', 'Fuso ajustado: {0}', 'Cidade: ',
-    'Só se o seu fuso não estiver na lista. Brasília <-03>3 · Manaus <-04>4 · Lisboa WET0WEST,M3.5.0/1,M10.5.0'])
+  for (const k of [...chaves, 'Time zone', 'Advanced: POSIX time zone rule', 'Time zone (POSIX TZ)', 'Time zone set: {0}', 'City: ',
+    'Only if your time zone is not in the list. Brasília <-03>3 · Manaus <-04>4 · Lisbon WET0WEST,M3.5.0/1,M10.5.0'])
     assert(dict[k] && dict[k].length == 2 && dict[k].every(x => x), 'sem tradução: ' + k);
   for (const k of Object.keys(dict)) if (/^Fuso da cidade: |^Ajustar o fuso pela cidade$|^Automático: ao escolher a cidade/.test(k)) assert.fail('texto do botão antigo ficou no dicionário: ' + k);
   console.log(`fuso: seletor do painel com ${g.length} continentes, textos em pt/en/es e gravação conferida`);

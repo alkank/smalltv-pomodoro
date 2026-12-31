@@ -96,10 +96,10 @@ assert(/void loop\(\) \{\n  tcpTwPurge\(\);/.test(source), 'tcpTwPurge() tem de 
 assert(!/tcp_priv\.h>/.test(source), 'sem #include de lwip/priv/tcp_priv.h');
 assert(/#ifndef ARDUINO_ESP8266_RELEASE_3_1_2\n#error/.test(source), 'contorno do TIME_WAIT travado no core 3.1.2');
 // textos novos em en/es
-for (const k of ['pacote', 'mínimo', 'pilha livre', 'sem memória (foto/GIF/desenho)', 'Maior bloco', 'atual', 'pior', 'Memória (RAM)', 'fixa', 'livre', 'Copiar diagnóstico', 'Diagnóstico copiado (sem dados pessoais)', 'Não consegui copiar: selecione o texto abaixo',
-  'Gráficos: histórico só desde que esta página abriu (até 10 min), guardado só neste navegador.'])
-  assert(dict[k] && dict[k].length === 2 && dict[k].every(x => x), 'sem tradução en/es: ' + k);
-assert(html.includes('<small>Gráficos: histórico só desde que esta página abriu (até 10 min), guardado só neste navegador.</small>') && html.includes('>Copiar diagnóstico</button>'), 'texto fixo da página precisa bater com a chave do dicionário');
+for (const k of ['face pack', 'minimum', 'free stack', 'out of memory (photo/GIF/drawing)', 'Largest block', 'current', 'worst', 'Memory (RAM)', 'fixed', 'free', 'Copy diagnostics', 'Diagnostics copied (no personal data)', 'Could not copy: select the text below',
+  'Charts: history only since this page was opened (up to 10 min), kept only in this browser.'])
+  assert(dict[k] && dict[k].length === 2 && dict[k].every(x => x), 'sem tradução pt/es: ' + k);
+assert(html.includes('<small>Charts: history only since this page was opened (up to 10 min), kept only in this browser.</small>') && html.includes('>Copy diagnostics</button>'), 'texto fixo da página precisa bater com a chave do dicionário');
 console.log('telemetria: campos aditivos (' + NEW.join(', ') + '), uma varredura do heap por pedido, lista branca sem cfg/IP/nome, textos en/es');
 
 // ---------- 3. C++: JSON real do diagnóstico ----------

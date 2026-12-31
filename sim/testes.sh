@@ -45,13 +45,14 @@ if [ -z "${GEN:-}" ]; then
   node portal_retry_test.cjs "$G/portal_retry.cpp"
   node painel_etag_test.cjs "$G/painel_etag.cpp"
   node envio_aos_poucos_test.cjs "$G/envio_aos_poucos.cpp"
+  node resposta_lenta_test.cjs "$G/resposta_lenta.cpp"
   node fs_mount_test.cjs "$G/fs_mount.cpp"
   node brilho_loop_test.cjs "$G/brilho_loop.cpp"
 fi
 export ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1
 g++ -std=c++17 -fsanitize=address,undefined -g sessoes_lista_test.cpp -o "$T/sessoes_lista"
 "$T/sessoes_lista" "$N"
-for t in sec stats jpg_nomem portal idioma telemetria state_cfg wifi_ip portal_retry painel_etag envio_aos_poucos fs_mount brilho_loop; do
+for t in sec stats jpg_nomem portal idioma telemetria state_cfg wifi_ip portal_retry painel_etag envio_aos_poucos resposta_lenta fs_mount brilho_loop; do
   g++ -std=c++17 -fsanitize=address,undefined -g -w "$G/$t.cpp" -o "$T/$t"
   "$T/$t"
 done

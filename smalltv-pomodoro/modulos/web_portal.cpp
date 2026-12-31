@@ -7,11 +7,16 @@
 ESP8266WebServer server(80);
 
 #ifdef ESP8266
-// TCP_NODELAY + timeout curto de envio (1,5 s): roda dentro do handler, após o core ajustar HTTP_MAX_SEND_WAIT.
+// TCP_NODELAY + prazo curto de envio: roda dentro do handler, após o core ajustar HTTP_MAX_SEND_WAIT (5 s). O prazo é de
+// cada objeto WiFiClient, não da conexão: tem que ser no do servidor (referência), que é quem escreve; numa cópia não vale.
+// 2 s: cobre a maioria das retransmissões do TCP numa rede fraca.
+#define WEB_SEND_MS 2000
+#define WEB_PART 1000  // pedaço que cabe inteiro no buffer de envio do TCP
+static_assert(TCP_SND_BUF >= WEB_PART + 12, "o pedaço não cabe no buffer do TCP: webSendPart cortaria tudo");
 static void webFastClient() {
-  WiFiClient cli = server.client();
+  WiFiClient &cli = server.client();
   cli.setNoDelay(true);
-  cli.setTimeout(1500);
+  cli.setTimeout(WEB_SEND_MS);
 }
 
 // Envia arquivo do LittleFS aos poucos: o handler manda só o cabeçalho e o laço principal empurra o corpo (webLoop), sem
@@ -66,8 +71,10 @@ static void webSendPump() {
 }
 
 void webLoop() {
-  if (sendRem) webSendPump();
-  else server.handleClient();
+  if (sendRem) return webSendPump();
+  uint32_t t0 = millis();
+  server.handleClient();
+  if (!diagWhere && millis() - t0 >= 500) diagWhere = 4;  // pedido demorado: chegando aos pedaços ou o próprio handler
 }
 #else
 static void webStreamFile(File &f, const char *ct, bool = false) { server.streamFile(f, ct); }
@@ -84,32 +91,48 @@ void jsonBegin() {
   server.send(200, PSTR("application/json"), "");
 }
 
-void jsonFlush(String &chunk) {
-  if (!chunk.length()) return;
+// Um pedaço da resposta em partes; vazio = fim. Só escreve quando o pedaço inteiro cabe no buffer do TCP, então o envio do
+// core não fica esperando no meio. Quem para de receber (aba suspensa, Wi-Fi ruim) perde a conexão depois de um prazo só e
+// os próximos pedaços voltam na hora: antes cada um esperava de novo, com a tela parada (7,9 s medidos), e o JSON saía furado.
+void webSendPart(const String &part) {
 #ifdef ESP8266
   WiFiClient cli = server.client();
-  if (!cli.connected()) {
-    chunk = "";
-    return;
-  }
+  const char *p = part.c_str();
+  size_t n = part.length();
+  do {
+    size_t k = n < WEB_PART ? n : WEB_PART;
+    uint32_t t0 = millis();
+    while (cli.connected() && cli.availableForWrite() < (int)k + 12 && millis() - t0 < WEB_SEND_MS) delay(1);  // 12: tamanho e CRLFs
+    if (millis() - t0 >= 500) diagWhere = 3;
+    if (!cli.connected() || cli.availableForWrite() < (int)k + 12) {
+      cli.abort();  // solta o PCB sem esperar timeout
+      return;
+    }
+    server.sendContent_P(p, k);
+    p += k;
+    n -= k;
+  } while (n);
+#else
+  server.sendContent(part);
 #endif
-  server.sendContent(chunk);
+}
+
+void jsonFlush(String &chunk) {
+  if (!chunk.length()) return;
+  webSendPart(chunk);
   chunk = "";  // conserva a capacidade para o próximo pedaço, sem fragmentar o heap
-#ifdef ESP8266
-  if (!cli.connected()) cli.abort();  // cliente fechou: solta o PCB sem esperar timeout
-#endif
   yield();
 }
 
 void jsonEnd(String &chunk) {
   jsonFlush(chunk);
-  server.sendContent("");
+  webSendPart("");
 }
 
 
 extern "C" char _heap_start[];  // fim do BSS (linker): daqui até o fim da DRAM (0x3FFFC000) é o heap
 
-uint8_t diagWhere = 0;  // o que o laço está fazendo de demorado: 1 clima, 2 aviso (diag.stallAt); 0 = outro
+uint8_t diagWhere = 0;  // o que o laço está fazendo de demorado: 1 clima, 2 aviso, 3 navegador lento para receber, 4 pedido do painel (diag.stallAt); 0 = outro
 
 static uint32_t diagStall = 0;  // maior intervalo entre dois laços desde que ligou (ms)
 
@@ -547,13 +570,13 @@ static void sendState() {
     j += F(",\"rot\":\"");
     jsonFlush(j);
     if (rotList.length()) {
-      server.sendContent(rotList);
+      webSendPart(rotList);
       yield();
     }
     j = F("\",\"rott\":\"");
     jsonFlush(j);
     if (rotTimes.length()) {
-      server.sendContent(rotTimes);
+      webSendPart(rotTimes);
       yield();
     }
     j = F("\"}");

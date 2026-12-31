@@ -423,6 +423,7 @@ void setupQrScreen(bool recovery);
 void startRecovery();
 void jsonBegin();
 void jsonFlush(String &chunk);
+void webSendPart(const String &part);
 void jsonEnd(String &chunk);
 void newFormToken();
 String formTokenField();

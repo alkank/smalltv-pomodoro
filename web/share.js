@@ -37,14 +37,14 @@ window.shareCard = function (o) {
  // focos de hoje em dígitos grandes, com a meta ao lado
  const n=String(today),gl='/'+G,w1=ptw(n,3),w2=ptw(gl,2),x0=Math.round((W-w1-3-w2)/2);
  ptxt(g,n,x0,78,3,'#ffffff');ptxt(g,gl,x0+w1+3,85,2,'#5a5a66');
- ctr(met?t('Meta batida')+'!':t(today==1?'tomate hoje':'tomates hoje'),103,1,met?'#ffc83a':'#ff5a47');
+ ctr(met?t('Goal reached')+'!':t(today==1?'tomato today':'tomatoes today'),103,1,met?'#ffc83a':'#ff5a47');
  // últimos 7 dias: um tomatinho por dia (cheio = meta batida, apagado = alguns focos, contorno = nenhum)
  const last=(Array(7).fill(0).concat(j.days)).slice(-7),wd=now.getDay(),mx0=Math.round((W-7*14+5)/2);
  last.forEach((v,i)=>{const x=mx0+i*14,y=116,pal=v>=G?{g:'#60c454',G:'#2e8034',r:'#a8261e',R:'#e8402f',h:'#ff9178'}:v?{g:'#3f6a3a',G:'#3f6a3a',r:'#5a2a26',R:'#7a3a32',h:'#8a4a40'}:{g:'#3a3a44',G:'#3a3a44',r:'#3a3a44',R:'#18141f',h:'#18141f'};
   MINI.forEach((row,yy)=>[...row].forEach((ch,xx)=>{if(pal[ch])R(pal[ch],x+xx,y+yy,1,1)}));
   ptxt(g,WDN[LG][(wd-6+i+7)%7][0],x+2,126,1,i==6?'#ffffff':'#5a5a66')});
  // sequência
- if(sk){const s=sk+' '+t(sk==1?'dia seguido':'dias seguidos'),sw2=ptw(s,1)+11,x=Math.round((W-sw2)/2);spr(g,SPR.chama,x,135,1);ptxt(g,s,x+11,138,1,'#ffc83a')}
+ if(sk){const s=sk+' '+t(sk==1?'day in a row':'days in a row'),sw2=ptw(s,1)+11,x=Math.round((W-sw2)/2);spr(g,SPR.chama,x,135,1);ptxt(g,s,x+11,138,1,'#ffc83a')}
  const big=document.createElement('canvas');big.width=W*9;big.height=H*9;const bg=big.getContext('2d');bg.imageSmoothingEnabled=false;bg.drawImage(c,0,0,W*9,H*9);
  return big;
 };

@@ -35,9 +35,9 @@
     {
       "type": "text",
       "x": 117,
-      "y": 35,
+      "y": 33,
       "font": "bebas",
-      "size": 74,
+      "size": 79,
       "color": "#000000",
       "text": "{HH}:{MM}",
       "align": "center",

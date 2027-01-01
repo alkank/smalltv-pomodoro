@@ -94,6 +94,7 @@ static void jsonEscapeAppend(String &j, const char *p) { for (; p && *p; ++p) { 
 static void appendFixed(String &j, float v, int n) { char b[40]; snprintf(b, sizeof b, "%.*f", n, v); j += b; }
 static void jsonBegin() { output.clear(); }
 static void jsonFlush(String &j) { output += j.s; j.s.clear(); }
+static void webSendPart(const String &v) { output += v.s; }
 static void jsonEnd(String &j) { output += j.s; j.s.clear(); }
 enum { IDLE, WORK, SHORT_BREAK, LONG_BREAK }; static int phase = IDLE; static const char *PHASE_KEY[] = {"idle", "work", "short", "long"};
 static bool running = false; static uint32_t remainingMs = 1500000, totalMs = 1500000; static uint8_t cycleDone = 1, sessionFoci = 0; static bool sessionDone = false; static uint16_t statsStreak = 3, statsBest = 8;

@@ -6,9 +6,9 @@
 // ---------- tema 4: NEON ----------
 // Tubos de neon: halo largo e escuro + tubo na cor + núcleo claro. Horas rosa, minutos ciano.
 static const uint16_t NEON_A = uiRgb(255, 64, 190), NEON_B = uiRgb(40, 220, 255);
-static const int16_t NEON_X[4] PROGMEM = {20, 68, 140, 188};
-static const int NEON_Y = 58;
-static const float NEON_S = 5.5f;  // dígito 33 x 55: o halo não junta os dígitos nem encosta na borda ou nos dois-pontos
+static const int16_t NEON_X[4] PROGMEM = {15, 66, 137, 188};
+static const int NEON_Y = 55;
+static const float NEON_S = 6.2f;  // dígito 37 x 62: o halo não junta os dígitos nem encosta na borda ou nos dois-pontos
 
 static void neonDigit(int x, int d, uint16_t c) {
   // halo largo e discreto, tubo grosso (legível de longe) e núcleo quase branco
@@ -55,8 +55,8 @@ void themeNeon(const UiState &s, bool full) {
   }
   bool colon = !s.timeOk || s.now.tm_sec % 2 == 0;
   if (colon != lastColon) {
-    neonDot(NEON_Y + 18, colon);
-    neonDot(NEON_Y + 38, colon);
+    neonDot(NEON_Y + 21, colon);
+    neonDot(NEON_Y + 42, colon);
     lastColon = colon;
   }
   if (full || lastWx != s.wx.version || lastWxOn != (int)s.weatherOn) {

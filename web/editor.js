@@ -7,19 +7,19 @@
 (() => {
 // cores do guia de design para 240x240: texto normal, rótulo e um destaque por estado
 const INK = '#f2eee6', MUTED = '#8c887f', FAINT = '#2c2a27';
-const COLORS = [['Branco', INK], ['Cor do relógio', 'accent'], ['Verde', '#46d27e'], ['Âmbar', '#ffb020'], ['Vermelho', '#ff5a47']];
+const COLORS = [['White', INK], ['Clock color', 'accent'], ['Green', '#46d27e'], ['Amber', '#ffb020'], ['Red', '#ff5a47']];
 // modelos: vagas [x, y, largura, altura, tipo]; 12 px de margem nas bordas e 8 entre os blocos
 const MODELS = [
-  ['Um bloco', [[12, 12, 216, 216, 'F']]],
-  ['Duas linhas', [[12, 12, 216, 104, 'W'], [12, 124, 216, 104, 'W']]],
-  ['Destaque e dois', [[12, 12, 216, 128, 'H'], [12, 148, 104, 80, 'S'], [124, 148, 104, 80, 'S']]]];
+  ['One block', [[12, 12, 216, 216, 'F']]],
+  ['Two rows', [[12, 12, 216, 104, 'W'], [12, 124, 216, 104, 'W']]],
+  ['Big one and two', [[12, 12, 216, 128, 'H'], [12, 148, 104, 80, 'S'], [124, 148, 104, 80, 'S']]]];
 // conteúdo: [nome, texto, texto na vaga pequena (0 = o mesmo), fontes (a primeira é a padrão)]
 // bebas só desenha 0-9 e ':': letras e o "-" de uma temperatura negativa vão em pixel (em bebas, -5° sairia "5°")
 const KINDS = {
-  hora: ['Hora', '{HH}:{MM}', 0, ['bebas', 'pixel']],
-  data: ['Data', '{WD} {DD} {MON}', '{DD}/{MO}', ['pixel']],
-  temp: ['Temperatura', '{TEMP}°', 0, ['pixel']],
-  texto: ['Texto', '', 0, ['pixel']]};
+  hora: ['Time', '{HH}:{MM}', 0, ['bebas', 'pixel']],
+  data: ['Date', '{WD} {DD} {MON}', '{DD}/{MO}', ['pixel']],
+  temp: ['Temperature', '{TEMP}°', 0, ['pixel']],
+  texto: ['Text', '', 0, ['pixel']]};
 // tamanho por tipo de vaga (F 216x216, W 216x104, H 216x128, S 104x80), [sem rótulo, com rótulo]:
 // pixel = escala da fonte 6x8, bebas = altura em px. O maior que cabe com o texto mais largo ("23:59", "-13°",
 // "QUA 31 OUT", TXTMAX letras); o simulador confere.
@@ -53,7 +53,7 @@ function pack(d) {
     if (B.lb) layers.push({type: 'text', x: s[0], y: s[1], font: 'pixel', size: 2, color: MUTED, text: B.lb});
     if (B.text) layers.push({type: 'text', x: s[0], y: top + (h - fontH(B.f, B.size) >> 1), font: B.f, size: B.size, color: B.color, text: B.text});
   });
-  return {format: 1, id: d.id, name: clean(d.n).slice(0, 24) || 'Meu mostrador', author: '', desc: 'Feito no editor do painel',
+  return {format: 1, id: d.id, name: clean(d.n).slice(0, 24) || 'My face', author: '', desc: 'Feito no editor do painel',
     bg: '#000000', layers};
 }
 // id próprio (não substitui um mostrador da galeria com o mesmo nome), fixo no rascunho: reinstalar atualiza o mesmo
@@ -98,9 +98,9 @@ function open(P) {
     });
   }
   const pv = el('div', 'edpv'), w = el('div', 'edw');
-  pv.append(cv, el('small', null, t('Esboço. O desenho de verdade aparece no relógio quando você instala.')));
+  pv.append(cv, el('small', null, t('Sketch. The real drawing shows up on the clock when you install it.')));
   c.innerHTML = '';
-  c.append(el('h3', null, t('Criar mostrador')), pv, w);
+  c.append(el('h3', null, t('Create a face')), pv, w);
   // formulário: refeito a cada troca de modelo ou de conteúdo, no mesmo ponto da rolagem
   function draw() {
     const y = w.scrollTop;
@@ -113,11 +113,11 @@ function open(P) {
       b.onclick = () => { d.m = i; keep(); draw(); };
       ch.append(b);
     });
-    w.append(el('b', 'edh', t('Modelo')), ch);
+    w.append(el('b', 'edh', t('Layout')), ch);
     // blocos
     MODELS[d.m][1].forEach((s, i) => {
       const b = d.b[i] = d.b[i] || {c: 'texto'}, B = block(d, i), box = el('div');
-      box.append(el('b', 'edh', t('Bloco {0}', i + 1)));
+      box.append(el('b', 'edh', t('Block {0}', i + 1)));
       const sel = (name, opts, val, on) => {
         const l = el('label', null, t(name)), x = el('select');
         opts.forEach(([v, n]) => { const o = el('option', null, t(n)); o.value = v; o.selected = v == val; x.append(o); });
@@ -135,27 +135,27 @@ function open(P) {
         l.append(x);
         box.append(l);
       };
-      sel('Mostra', Object.entries(KINDS).map(([k, K]) => [k, K[0]]), B.k, v => { b.c = v; });
-      if (B.k == 'texto') inp('Texto', b.t, TXTMAX[s[4]], 'ex.: BOM DIA', v => { b.t = v; });
-      if (fonts(B.k, s[4]).length > 1) sel('Fonte', [['bebas', 'Números grandes'], ['pixel', 'Pixel']], B.f, v => { b.f = v; });
-      sel('Cor', COLORS.map(([n, v]) => [v, n]), B.color, v => { b.k = v; });
-      inp('Rótulo', b.l, LBLMAX[s[4]], 'opcional', v => { b.l = v; });
+      sel('Shows', Object.entries(KINDS).map(([k, K]) => [k, K[0]]), B.k, v => { b.c = v; });
+      if (B.k == 'texto') inp('Text', b.t, TXTMAX[s[4]], 'e.g. HELLO', v => { b.t = v; });
+      if (fonts(B.k, s[4]).length > 1) sel('Font', [['bebas', 'Big digits'], ['pixel', 'Pixel']], B.f, v => { b.f = v; });
+      sel('Color', COLORS.map(([n, v]) => [v, n]), B.color, v => { b.k = v; });
+      inp('Label', b.l, LBLMAX[s[4]], 'optional', v => { b.l = v; });
       w.append(box);
     });
-    const nl = el('label', null, t('Nome')), nx = el('input');
+    const nl = el('label', null, t('Name')), nx = el('input');
     nx.type = 'text';
     nx.maxLength = 24;
     nx.value = d.n || '';
-    nx.placeholder = t('Meu mostrador');
+    nx.placeholder = t('My face');
     nx.oninput = () => { d.n = nx.value; keep(); };
     nl.append(nx);
     w.append(nl);
-    w.append(el('small', null, t('Instalar põe no relógio e já usa; ele aparece em Baixados e pode entrar no rodízio como qualquer outro.')));
-    const r = el('div', 'row'), dl = el('button', 'btn', t('Baixar .json')), ok = el('button', 'btn p', t('Instalar e usar'));
+    w.append(el('small', null, t('Install puts it on the clock and uses it right away; it shows up in Downloaded and can join the rotation like any other.')));
+    const r = el('div', 'row'), dl = el('button', 'btn', t('Download .json')), ok = el('button', 'btn p', t('Install and use'));
     r.style.marginTop = '12px';
     const ready = () => {
       const p = pack(d);
-      if (!p.layers.length) { P.toast(t('Escreva algo em pelo menos um bloco')); return null; }
+      if (!p.layers.length) { P.toast(t('Write something in at least one block')); return null; }
       if (!d.id) { d.id = p.id = newId(P.safeId, p.name); keep(); }
       return new Blob([JSON.stringify(p)], {type: 'application/json'});
     };
@@ -170,9 +170,9 @@ function open(P) {
     };
     ok.onclick = () => { const j = ready(); if (j) P.install(j, null); };
     r.append(dl, ok);
-    const nw = el('button', 'btn', t('Começar de novo'));
+    const nw = el('button', 'btn', t('Start over'));
     nw.style.marginTop = '8px';
-    nw.onclick = () => { if (confirm(t('Apagar este rascunho e começar outro?'))) { d = fresh(); keep(); draw(); } };
+    nw.onclick = () => { if (confirm(t('Delete this draft and start another?'))) { d = fresh(); keep(); draw(); } };
     w.append(r, nw);
     w.scrollTop = y;
     sketch();

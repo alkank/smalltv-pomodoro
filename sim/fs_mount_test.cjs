@@ -57,7 +57,7 @@ function fn(sig) {
 {
   if (!fn('bool fsKeep(const String &p) {').includes('F("/.l2")') && !fn('bool fsKeep(const String &p) {').includes('p == "/.l2"')) throw Error('fsKeep deve proteger o /.l2');
   const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
-  const m = html.match(/\['Histórico e ajustes',p=>\[([^\]]*)\]/);
+  const m = html.match(/\['History and settings',p=>\[([^\]]*)\]/);
   if (!m || !m[1].includes("'/.l2'")) throw Error('painel: o /.l2 deve ficar em Historico e ajustes');
 }
 
@@ -74,7 +74,8 @@ if (!pede) throw Error('app.h: falta FS_PEDE');
   if (!api.includes('if (fsMark.magic == FS_MAGIC) {') || !fn('void restoreActivePack() {').includes('cfg.theme == THEME_PACK && fsOk) cfg.theme = THEME_MATRIX')) throw Error('memoria fechada: sem FS_PEDE por cima da migracao e sem perder o mostrador escolhido');
   if (g < 0 || p < g || f < p || !api.includes('if (!fsOk && fsLayout2())')) throw Error('/api/format: com a memória fechada, grava FS_PEDE e reinicia');
   const l = fs.readFileSync(path.join(__dirname, '../web/loader.html'), 'utf8');
-  if (!/if\(srv==4\)/.test(l) || !/if\(confirm\(tx\(6\)\)\)fetch\('\/api\/format',\{method:'POST',headers:\{'X-SmallTV':'1'\}\}\)/.test(l))
+  // só formata depois de confirmar e de perguntar de novo se a memória abriu (comportamento: sim/carregador_test.cjs)
+  if (!/if\(!confirm\(T\[6\]\)\)return;b\.disabled=true;abriu\(\)\.then\(ok=>ok\?location\.reload\(\):fetch\('\/api\/format'/.test(l))
     throw Error('loader.html: com a memória indisponível, oferece Formatar com confirmação');
 }
 const migr = (fs.readFileSync(path.join(__dirname, '../smalltv-pomodoro/app.h'), 'utf8').match(/FS_MIGR = (0x[0-9A-F]+);/) || [])[1] || '0x46534D47';
